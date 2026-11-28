@@ -77,9 +77,8 @@ spec:
               # Allow them so the agent can inspect in-cluster service URLs
               # while debugging, in addition to normal internet/GitHub access.
               HERMES_ALLOW_PRIVATE_URLS: "true"
-              # The gateway serves the Webapp (see managed-config.yaml), which signs in through Authelia.
+              # Sign-in for the gateway's Webapp (webapp.* in /opt/data/config.yaml, see README).
               # The HTTPRoute adds no separate ForwardAuth.
-              HERMES_MANAGED_DIR: /etc/hermes-managed
               HERMES_DASHBOARD_OIDC_ISSUER: https://auth.home.lewelly.com
               HERMES_DASHBOARD_OIDC_CLIENT_ID: hermes-dashboard
               HERMES_DASHBOARD_OIDC_SCOPES: "openid profile email groups"
@@ -166,14 +165,6 @@ spec:
           main:
             main:
               - path: /opt/data
-      managed-config:
-        type: configMap
-        name: hermes-managed-config
-        advancedMounts:
-          main:
-            main:
-              - path: /etc/hermes-managed
-                readOnly: true
       kubeconfig:
         type: configMap
         name: hermes-kubeconfig

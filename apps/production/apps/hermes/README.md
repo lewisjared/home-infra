@@ -36,4 +36,16 @@ Re-run `hermes auth add openai-codex` if the logs report a dead refresh token.
 ## Webapp
 
 The gateway serves the Webapp at <https://hermes.home.lewelly.com>, signed in through Authelia.
-Its settings are pinned in `managed-config.yaml` (Hermes managed scope), so `hermes config set webapp.*` in the pod has no effect.
+Its settings live in `/opt/data/config.yaml` on the PVC.
+Port 9119 must match the Service, HTTPRoute and NetworkPolicy.
+The trusted proxy range is the pod CIDR, which only Traefik can reach on 9119.
+
+```bash
+kubectl -n hermes exec -it deploy/hermes -c main -- sh -c '
+  hermes config set webapp.enabled true
+  hermes config set webapp.host 0.0.0.0
+  hermes config set webapp.port 9119
+  hermes config set webapp.public_url https://hermes.home.lewelly.com
+  hermes config set dashboard.trusted_proxies "[10.244.0.0/16]"'
+kubectl -n hermes rollout restart deploy/hermes
+```
