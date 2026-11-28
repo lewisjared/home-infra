@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - alertmanager-secret.yaml
   - alertmanager-slack-secret.yaml
+  - alertmanager-hermes-secret.yaml
   - alerting-rules.yaml
   - grafana-secret.yaml
   - grafana-oidc-secret.yaml

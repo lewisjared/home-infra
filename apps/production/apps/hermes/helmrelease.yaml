@@ -151,6 +151,8 @@ spec:
         ports:
           http:
             port: 9119
+          webhook:
+            port: 8644
 
     persistence:
       # bjw-s names this PVC `<release>-config` -> hermes-config (see ks.yaml
