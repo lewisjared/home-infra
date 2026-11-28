@@ -18,3 +18,34 @@ Recommended split path:
    `HERMES_ALLOW_PRIVATE_URLS` disabled, and add egress policy excluding RFC1918/cluster destinations.
 4. Route day-to-day chat to the non-privileged instance;
    use the privileged instance only for trusted cluster administration.
+
+## Model provider: ChatGPT subscription
+
+Hermes uses the `openai-codex` provider, which bills against the ChatGPT plan rather than per API token.
+Credentials live in `/opt/data/auth.json` on the PVC, so they survive restarts and are backed up by VolSync.
+
+Log in with the device-code flow, then select the provider and model:
+
+```bash
+kubectl -n hermes exec -it deploy/hermes -c main -- hermes auth add openai-codex
+kubectl -n hermes exec -it deploy/hermes -c main -- hermes model
+```
+
+Re-run `hermes auth add openai-codex` if the logs report a dead refresh token.
+
+## Webapp
+
+The gateway serves the Webapp at <https://hermes.home.lewelly.com>, signed in through Authelia.
+Its settings live in `/opt/data/config.yaml` on the PVC.
+Port 9119 must match the Service, HTTPRoute and NetworkPolicy.
+The trusted proxy range is the pod CIDR, which only Traefik can reach on 9119.
+
+```bash
+kubectl -n hermes exec -it deploy/hermes -c main -- sh -c '
+  hermes config set webapp.enabled true
+  hermes config set webapp.host 0.0.0.0
+  hermes config set webapp.port 9119
+  hermes config set webapp.public_url https://hermes.home.lewelly.com
+  hermes config set dashboard.trusted_proxies "[10.244.0.0/16]"'
+kubectl -n hermes rollout restart deploy/hermes
+```
