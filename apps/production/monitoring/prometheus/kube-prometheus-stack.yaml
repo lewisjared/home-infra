@@ -197,6 +197,15 @@ spec:
             - receiver: "null"
               matchers:
                 - alertname = InfoInhibitor
+            # No alert carries hermes_triage, so all alerts form one group and each notification is one agent run.
+            - receiver: "hermes"
+              continue: true
+              matchers:
+                - severity =~ "critical|warning"
+              group_by: ["hermes_triage"]
+              group_wait: 2m
+              group_interval: 30m
+              repeat_interval: 24h
             - receiver: "critical"
               matchers:
                 - severity = critical
@@ -223,6 +232,15 @@ spec:
                   {{ if .Annotations.runbook_url }}*Runbook:* {{ .Annotations.runbook_url }}
                   {{ end }}*Source:* {{ .GeneratorURL }}
                   {{ end -}}
+          - name: "hermes"
+            webhook_configs:
+              - url: http://hermes.hermes.svc.cluster.local:8644/webhooks/alertmanager
+                send_resolved: false
+                http_config:
+                  http_headers:
+                    X-Gitlab-Token:
+                      files:
+                        - /etc/alertmanager/secrets/alertmanager-hermes/token
           - name: "warning"
             slack_configs:
               - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook_url
@@ -248,6 +266,7 @@ spec:
         secrets:
           - alertmanager-pushover
           - alertmanager-slack
+          - alertmanager-hermes
         resources:
           requests:
             cpu: 100m
