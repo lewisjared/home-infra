@@ -26,7 +26,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: cache-server
-          image: ghcr.io/falcondev-oss/github-actions-cache-server:latest@sha256:6ff4d471db50e87008d1ad2f43819b5bbd2aad23e7e7e233cf5ccbdd01447df6
+          image: ghcr.io/falcondev-oss/github-actions-cache-server:latest@sha256:b1707aa64c9c1e4b69b49222eab9088f2fadfb51c57153787efb6b533c734cbb
           ports:
             - name: http
               containerPort: 3000
