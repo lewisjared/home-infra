@@ -27,5 +27,4 @@ spec:
     retain:
       daily: 7
     storageClassName: rook-ceph-block-ephemeral
-    cacheStorageClassName: rook-ceph-block-ephemeral
     volumeSnapshotClassName: csi-ceph-blockpool

@@ -28,5 +28,4 @@ spec:
       daily: 30
       monthly: 6
     storageClassName: rook-ceph-block-ephemeral
-    cacheStorageClassName: rook-ceph-block-ephemeral
     volumeSnapshotClassName: csi-ceph-blockpool
