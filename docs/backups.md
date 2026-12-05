@@ -49,7 +49,6 @@ Backed up today:
 | `authelia`       | authelia                                                                                                                        |
 | `hermes`         | hermes                                                                                                                          |
 | `home-assistant` | home-assistant                                                                                                                  |
-| `openviking`     | openviking                                                                                                                      |
 | `unifi`          | unifi                                                                                                                           |
 
 Check the live list with `kubectl get replicationsource -A`.

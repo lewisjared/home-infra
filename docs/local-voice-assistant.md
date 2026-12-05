@@ -331,7 +331,7 @@ On 16 GB, an 8B or 12B model is plausible.
 - **Ollama on mole**: `apps/production/apps/ollama-mole/` points a selector-less Service and EndpointSlice at
   `10.10.20.20:11434`, with an exporter that also proxies the API.
   In-cluster URL: `http://ollama-mole.ollama-mole.svc.cluster.local:11434`.
-  OpenViking already uses it for `qwen3-embedding:4b` and an intent model.
+  Hermes uses it for a Gemma 4 E4B redaction model.
 - **AMD iGPU**: `talos-master-1` and `talos-master-2` pass through the Raphael iGPU (`gpu: amd-igpu`).
   Jellyfin uses it.
   An in-cluster ROCm and Vulkan Ollama was tried and removed in favour of mole (#221).
@@ -438,7 +438,7 @@ Measure with the pipeline debug view (Settings > Voice assistants > Debug)
    Add the Ollama integration pointed at `http://ollama-mole.ollama-mole.svc.cluster.local:11434`.
    Start with `qwen3:4b-instruct` (the HA default) and fewer than 25 exposed entities.
    Turn on "prefer handling commands locally".
-   Set keep-alive deliberately, because `-1` pins the model next to OpenViking's.
+   Set keep-alive deliberately, because `-1` pins the model next to the redaction model.
    Put the LLM pipeline on the second wake word, with Whisper or Parakeet as its STT.
 4. **Optional: GPU STT on mole.**
    Only if stage 2 is too slow.
@@ -451,12 +451,11 @@ Measure with the pipeline debug view (Settings > Voice assistants > Debug)
 ## Open questions and unknowns
 
 - **mole's VRAM (checked 2026-10-28).** `nvidia-smi` shows an 8 GB RTX 4060 Ti on driver 550.142 (CUDA 12.4).
-  Ollama 0.30.10 holds `qwen3-embedding:4b` at about 4.2 GB, which leaves under 4 GB free.
-  The other installed models are small embedders and the OpenViking intent model.
-  So stage 3 needs a 4B model or smaller, or the embedder must unload while voice runs.
-- **GPU sharing.** Ollama (OpenViking embeddings and intent model), tdarr NVENC, an HA model and maybe Whisper
+  As of 2026-12-05 Ollama 0.30.10 holds only Gemma 4 E4B (6.1 GB on disk) for Hermes's redaction, loaded on demand.
+  So stage 3 needs a 4B model or smaller, or the two models must take turns.
+- **GPU sharing.** Ollama (the redaction model), tdarr NVENC, an HA model and maybe Whisper
   would share one card. Ollama queues requests when a model does not fit ([FAQ](https://docs.ollama.com/faq)),
-  so a voice request could wait behind an embedding job. Needs testing.
+  so a voice request could wait behind a redaction job. Needs testing.
 - **CUDA 12.8 image on mole.** The Whisper GPU image is CUDA 12.8.
   Minor version compatibility should allow drivers 525 to below 580
   ([CUDA release notes](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html)).
