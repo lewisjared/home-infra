@@ -68,14 +68,20 @@ spec:
               memory: 256Mi
           livenessProbe:
             httpGet:
-              path: /
+              path: /api/healthcheck
               port: http
+              httpHeaders:
+                - name: Host
+                  value: home.lewelly.com
             initialDelaySeconds: 10
             periodSeconds: 10
           readinessProbe:
             httpGet:
-              path: /
+              path: /api/healthcheck
               port: http
+              httpHeaders:
+                - name: Host
+                  value: home.lewelly.com
             initialDelaySeconds: 5
             periodSeconds: 5
           volumeMounts:
