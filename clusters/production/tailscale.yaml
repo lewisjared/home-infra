@@ -1,0 +1,46 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tailscale-operator
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./apps/production/networking/tailscale-operator
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: core
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-gpg
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: tailscale-operator
+      namespace: tailscale
+  timeout: 7m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: hermes-tailnet-egress
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./apps/production/networking/hermes-tailnet-egress
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: tailscale-operator
+    - name: hermes
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: hermes-tailnet-target
+        optional: false
