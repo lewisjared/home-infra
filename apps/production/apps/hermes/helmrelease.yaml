@@ -73,7 +73,7 @@ spec:
               # The HTTPRoute adds no separate ForwardAuth.
               HERMES_DASHBOARD_OIDC_ISSUER: https://auth.home.lewelly.com
               HERMES_DASHBOARD_OIDC_CLIENT_ID: hermes-dashboard
-              HERMES_DASHBOARD_OIDC_SCOPES: "openid profile email groups"
+              HERMES_DASHBOARD_OIDC_SCOPES: "openid profile email groups offline_access"
               # Full Vela ParquetDataCatalog mounted read-only via NFS CSI for
               # local research/backtests from Hermes without privileged mounts.
               VELA_CATALOG_PATH: /mnt/vela-catalog

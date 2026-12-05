@@ -221,6 +221,11 @@ spec:
       identity_providers:
         oidc:
           enabled: true
+          lifespans:
+            custom:
+              hermes-dashboard:
+                # Each rotation renews this window; leave the ID token lifetime unchanged.
+                refresh_token: "90d"
           jwks:
             - key_id: "main"
               algorithm: "RS256"
@@ -344,6 +349,8 @@ spec:
             # Hermes dashboard OIDC Client (public PKCE client; Hermes stores no client secret)
             - client_id: hermes-dashboard
               client_name: Hermes Dashboard
+              lifespan: hermes-dashboard
+              consent_mode: explicit
               public: true
               authorization_policy: one_factor
               require_pkce: true
@@ -355,8 +362,10 @@ spec:
                 - profile
                 - email
                 - groups
+                - offline_access
               grant_types:
                 - authorization_code
+                - refresh_token
               response_types:
                 - code
               userinfo_signed_response_alg: none
