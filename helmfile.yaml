@@ -13,6 +13,8 @@ repositories:
     url: https://charts.authelia.com
   - name: external-dns
     url: https://kubernetes-sigs.github.io/external-dns
+  - name: external-secrets
+    url: https://charts.external-secrets.io
   - name: grafana
     url: https://grafana.github.io/helm-charts
   - name: headlamp
