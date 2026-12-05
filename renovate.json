@@ -45,11 +45,14 @@
       "matchPackageNames": ["/flux/"]
     },
     {
-      "description": "Automerge patch updates for home-operations containers once the release is 24h old",
-      "matchPackageNames": ["ghcr.io/home-operations/**"],
-      "matchUpdateTypes": ["patch"],
-      "minimumReleaseAge": "1 day",
-      "automerge": true
+      "description": "Automerge digest and patch PRs after 72 hours when release age is verifiable",
+      "matchUpdateTypes": ["digest", "patch"],
+      "minimumReleaseAge": "72 hours",
+      "minimumReleaseAgeBehaviour": "timestamp-required",
+      "internalChecksFilter": "none",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false
     },
     {
       "description": "Group monitoring stack updates",
