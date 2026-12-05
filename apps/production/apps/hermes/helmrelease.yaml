@@ -161,6 +161,8 @@ spec:
 
     service:
       main:
+        # Pinned: the HTTPRoute and Alertmanager's webhook URL point at the Service named hermes.
+        forceRename: hermes
         controller: main
         ports:
           http:
@@ -178,11 +180,12 @@ spec:
             protocol: TCP
 
     persistence:
-      # bjw-s names this PVC `<release>-config` -> hermes-config (see ks.yaml
-      # VOLSYNC_CLAIM). Holds session DBs, skills, memory and credentials.
+      # hermes-config, which ks.yaml backs up. Holds session DBs, skills, memory and credentials.
+      # retain keeps the PVC if a chart change renames it.
       config:
         enabled: true
         type: persistentVolumeClaim
+        retain: true
         storageClass: rook-ceph-block
         accessMode: ReadWriteOnce
         size: 50Gi

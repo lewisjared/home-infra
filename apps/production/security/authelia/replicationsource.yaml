@@ -26,5 +26,5 @@ spec:
     repository: volsync-secret
     retain:
       daily: 7
-    storageClassName: rook-ceph-block
+    storageClassName: rook-ceph-block-ephemeral
     volumeSnapshotClassName: csi-ceph-blockpool
