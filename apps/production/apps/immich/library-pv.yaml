@@ -1,5 +1,6 @@
 ---
 # Create the dataset on mole first, exported over NFS and owned by 3000:3000.
+# Allow the Talos node IPs on TrueNAS; see truenas/immich-photos-nfs.md.
 apiVersion: v1
 kind: PersistentVolume
 metadata:
