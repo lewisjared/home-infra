@@ -41,6 +41,10 @@ spec:
         login: true
         passwordSecret:
           name: date-jar-app-password
+      - name: hindsight
+        login: true
+        passwordSecret:
+          name: hindsight-postgres-password
 
   backup:
     retentionPolicy: 30d
