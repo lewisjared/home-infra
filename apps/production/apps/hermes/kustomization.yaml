@@ -12,3 +12,9 @@ resources:
   - volsync-secret.yaml
   - kubeconfig.yaml
   - helmrelease.yaml
+configMapGenerator:
+  - name: hermes-syncthing
+    files:
+      - start.sh=syncthing-start.sh
+generatorOptions:
+  disableNameSuffixHash: true
