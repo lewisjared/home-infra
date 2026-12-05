@@ -35,6 +35,11 @@ Re-run `hermes auth add openai-codex` if the logs report a dead refresh token.
 
 ## Webapp
 
+Application secrets such as `GITHUB_TOKEN` live in Bitwarden Secrets Manager
+(project `1b86225f-e147-4c16-9383-b47500348d9b`), not in `hermes-secret.yaml`.
+Hermes strips GitHub tokens from terminal children, so tools load them through Hermes's secret loader.
+`hermes-secret.yaml` only holds `BWS_ACCESS_TOKEN`, which can read and write that project.
+
 The gateway serves the Webapp at <https://hermes.home.lewelly.com>, signed in through Authelia.
 Its settings live in `/opt/data/config.yaml` on the PVC.
 Port 9119 must match the Service, HTTPRoute and NetworkPolicy.
