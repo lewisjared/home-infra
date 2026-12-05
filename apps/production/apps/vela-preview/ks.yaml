@@ -1,17 +1,14 @@
 ---
 # PR preview environments for the vela repo.
 #
-# vela-preview-rbac applies the local ServiceAccount/ClusterRole/
-# ClusterRoleBinding the ResourceSet impersonates when applying per-PR
-# resources, plus the GitHub feedback wiring (commit-status Provider/Alert;
+# vela-preview-rbac keeps the legacy ServiceAccount without a binding
+# and applies the GitHub feedback wiring (commit-status Provider/Alert;
 # see README.md in this directory). It
 # depends on `core` so the flux-operator CRDs (ResourceSet,
 # ResourceSetInputProvider) exist first.
 #
-# vela-preview applies the remote `./deploy/flux-preview` manifests from the
-# vela repo (ResourceSetInputProvider + ResourceSet), patched with the two
-# cluster-specific bits the vela repo can't know about: the GitHub token
-# secretRef and the ServiceAccount to impersonate.
+# vela-preview keeps the remote `./deploy/flux-preview` resources present,
+# but pauses preview generation until the per-PR identities are scoped.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -57,6 +54,9 @@ spec:
         name: vela-preview-prs
       patch: |
         - op: add
+          path: /metadata/annotations/fluxcd.controlplane.io~1reconcile
+          value: disabled
+        - op: add
           path: /spec/secretRef
           value:
             name: flux-system
@@ -66,6 +66,9 @@ spec:
         kind: ResourceSet
         name: vela-preview
       patch: |
+        - op: add
+          path: /metadata/annotations/fluxcd.controlplane.io~1reconcile
+          value: disabled
         - op: add
           path: /spec/serviceAccountName
           value: vela-preview
