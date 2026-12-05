@@ -161,6 +161,8 @@ spec:
 
     service:
       main:
+        # Pinned: the HTTPRoute and Alertmanager's webhook URL point at the Service named hermes.
+        forceRename: hermes
         controller: main
         ports:
           http:
