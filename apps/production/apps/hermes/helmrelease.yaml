@@ -137,6 +137,28 @@ spec:
               limits:
                 memory: 4Gi
 
+          syncthing:
+            image:
+              repository: docker.io/syncthing/syncthing
+              tag: 2.1.7@sha256:2b71da7c0d0a91a6ae5285ad079226fecc0a365d08b27720e1f7037b018f7546
+            command: ["/bin/sh", "/etc/syncthing/start.sh"]
+            env:
+              STNODEFAULTFOLDER: "1"
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 10000
+              runAsGroup: 10000
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 25m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+
     service:
       main:
         controller: main
@@ -145,6 +167,15 @@ spec:
             port: 9119
           webhook:
             port: 8644
+      vault-sync:
+        controller: main
+        type: LoadBalancer
+        externalTrafficPolicy: Cluster
+        allocateLoadBalancerNodePorts: false
+        ports:
+          sync:
+            port: 22000
+            protocol: TCP
 
     persistence:
       # bjw-s names this PVC `<release>-config` -> hermes-config (see ks.yaml
@@ -159,6 +190,35 @@ spec:
           main:
             main:
               - path: /opt/data
+            syncthing:
+              - path: /vault
+                subPath: second-brain/wiki
+      syncthing-state:
+        type: persistentVolumeClaim
+        storageClass: rook-ceph-block
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        advancedMounts:
+          main:
+            syncthing:
+              - path: /var/syncthing
+      syncthing-bootstrap:
+        type: configMap
+        name: hermes-syncthing
+        advancedMounts:
+          main:
+            syncthing:
+              - path: /etc/syncthing
+                readOnly: true
+      # Prevent default ServiceAccount token injection into the sidecar without
+      # changing the Hermes agent's existing Kubernetes access.
+      syncthing-no-token:
+        type: emptyDir
+        advancedMounts:
+          main:
+            syncthing:
+              - path: /var/run/secrets/kubernetes.io/serviceaccount
+                readOnly: true
       kubeconfig:
         type: configMap
         name: hermes-kubeconfig
