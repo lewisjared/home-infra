@@ -32,16 +32,15 @@ Usage:
 
 sync    Copy the shared kopia credentials from --reference into each target.
         The target's namespace is taken from its parent directory name.
-        Use this to repair openviking's corrupt secret or seed a new one.
+        Use this to repair a corrupt secret or seed a new one.
 
 rotate  Generate one new KOPIA_PASSWORD (openssl, N hex bytes; default 32) and
         write it -- together with each target's existing KOPIA_REPOSITORY --
         into every target. Does NOT change the password on the repo itself.
 
 Examples:
-  # Repair openviking + onboard hermes from the shared (media) creds:
+  # Onboard hermes from the shared (media) creds:
   scripts/volsync-secret.sh sync --reference apps/production/apps/media/volsync-secret.yaml \
-      apps/production/apps/openviking/volsync-secret.yaml \
       apps/production/apps/hermes/volsync-secret.yaml
 
   # Rotate the shared password across every namespace that holds it:
