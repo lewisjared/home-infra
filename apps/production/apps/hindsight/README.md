@@ -15,6 +15,9 @@ inference uses mole's Ollama, and retrieval uses local CPU models.
 
 ## Rollout checks
 
+Follow the [Hermes pilot runbook](hermes-pilot.md) for the profile settings,
+benchmark, and seed review before enabling automatic memory.
+
 1. Check the `hindsight` CNPG Database is applied and Flux reports the Hindsight
    HelmRelease ready. Verify an unauthenticated API call from Hermes returns 401.
 2. Have an authorised operator inject the bearer key from the `hindsight-runtime`

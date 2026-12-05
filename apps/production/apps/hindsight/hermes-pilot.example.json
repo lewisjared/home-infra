@@ -1,0 +1,15 @@
+{
+  "mode": "local_external",
+  "api_url": "http://hindsight-api.hindsight.svc.cluster.local:8888",
+  "bank_id": "hermes-homelab-pilot",
+  "auto_recall": false,
+  "auto_retain": false,
+  "mirror_builtin_memory": false,
+  "recall_prefetch_method": "recall",
+  "recall_budget": "low",
+  "recall_max_tokens": 512,
+  "recall_types": ["observation", "world", "experience"],
+  "recall_cron": false,
+  "retain_cron": false,
+  "retain_kanban": false
+}
