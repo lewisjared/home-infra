@@ -16,10 +16,11 @@ and is not needed for the health probe.
 The operator Kustomization is **suspended in Git** as a rollout interlock,
 not a security boundary.
 Admission policy guards writes, not Secret reads.
-The existing `vela-preview` identity can read Secrets cluster-wide
-and can create workloads outside preview namespaces.
+The legacy `vela-preview` binding granted cluster-wide Secret reads
+and workload creation outside preview namespaces.
 Before adding any tailnet credentials or removing the suspension,
-scope that identity to preview namespaces (or otherwise enforce the same boundary).
+complete the [preview rollout pause and revocation checks](../apps/production/apps/vela-preview/README.md#verify-the-revocation)
+or replace the legacy identity with preview-scoped permissions.
 Verify that it cannot read or list Secrets or create workloads in `tailscale` or `hermes`.
 Do not resume the operator manually;
 remove the Git activation gate in a reviewed change after verifying this prerequisite.

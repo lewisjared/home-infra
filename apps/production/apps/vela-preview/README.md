@@ -8,9 +8,8 @@ know about.
 
 ## Contents
 
-- `rbac.yaml` — the scoped `vela-preview` ServiceAccount/ClusterRole/
-  ClusterRoleBinding the ResourceSet impersonates when applying per-PR
-  resources.
+- `rbac.yaml` — the legacy `vela-preview` ServiceAccount, now intentionally unbound.
+- `ks.yaml` — pauses input discovery and preview generation without deleting the ResourceSet.
 - `provider.yaml` — a `notification.toolkit.fluxcd.io` `Provider`
   (`type: github`) pointed at `https://github.com/lewisjared/vela`, used to
   post commit statuses.
@@ -28,6 +27,57 @@ know about.
 commit-status write access (Repository permissions → Commit statuses: Read and write),
 and re-encrypt `github-token-secret.yaml`'s `token` key
 with `sops -e -i`.
+
+## Preview rollout pause
+
+The former preview identity could read Secrets and reconcile workloads outside preview namespaces.
+Flux prunes its ClusterRole and ClusterRoleBinding when it applies this change.
+The ResourceSet and its input provider are paused, not deleted;
+the existing preview workloads and storage are left in place.
+New previews, updates, and automatic teardown are paused.
+Existing child Kustomizations may report authorisation failures until migrated.
+Do not restore the old binding to clear those failures.
+
+### Verify the revocation
+
+From a Kubernetes administrator context with impersonation rights,
+confirm the old ClusterRole and ClusterRoleBinding are absent,
+then check the impersonated account with its ordinary service-account groups:
+
+```sh
+kubectl get clusterrole vela-preview --ignore-not-found -o name
+kubectl get clusterrolebinding vela-preview --ignore-not-found -o name
+
+for ns in tailscale hermes flux-system; do
+  for check in 'get secrets' 'list secrets' 'create pods' 'create deployments' 'patch kustomizations'; do
+    read -r verb resource <<EOF
+$check
+EOF
+    kubectl auth can-i "$verb" "$resource" --namespace "$ns" \
+      --as=system:serviceaccount:flux-system:vela-preview \
+      --as-group=system:serviceaccounts \
+      --as-group=system:serviceaccounts:flux-system \
+      --as-group=system:authenticated
+  done
+done
+```
+
+The first command should return no objects;
+every authorisation check should return `no`.
+Check the ResourceSet and input provider still exist with `fluxcd.controlplane.io/reconcile: disabled`.
+Verify that existing preview namespace and workload inventories did not shrink.
+
+### Restore previews with narrower permissions
+
+Use trusted, reviewed templates to provision a namespace pair, a per-PR ServiceAccount,
+and RoleBindings scoped to that pair.
+Keep cluster-scoped objects such as Namespaces, PersistentVolumes and ClusterRoleBindings
+out of the PR-sourced reconciliation step;
+provision them from trusted templates only where needed.
+Impersonate the scoped account for the PR Kustomization and each HelmRelease,
+so chart rendering cannot bypass the permission boundary.
+Run a canary PR through create, update and close before reenabling the input provider.
+The canary must also deny Secret reads and workload writes in `tailscale`, `hermes`, `flux-system`, and another PR's namespaces.
 
 ## Deferred: immediate reconcile nudge
 
