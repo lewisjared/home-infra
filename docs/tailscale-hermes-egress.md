@@ -39,12 +39,10 @@ remove the Git activation gate in a reviewed change after verifying this prerequ
    If bootstrapping via GitOps, put this encrypted Secret in the operator overlay,
    where Flux can create the namespace and Secret together.
    Don't put credentials in Helm values, the PR, shell history, or chat.
-3. Provision `flux-system/hermes-tailnet-target` with the key `HERMES_MAC_TAILNET_FQDN`
-   using the same secret workflow.
-   The SOPS-enabled operator overlay can carry this second encrypted Secret too
-   (with its `flux-system` namespace explicit).
-   Do not put it in the egress overlay, which needs the Secret before it can render.
-   Use the Mac's bare MagicDNS name (no scheme, path, or port).
+3. The SOPS-enabled operator overlay carries `flux-system/hermes-tailnet-target`.
+   Its encrypted `HERMES_MAC_TAILNET_FQDN` field contains the Mac's bare MagicDNS name.
+   If the Mac changes, update the encrypted field using the same SOPS workflow.
+   Do not move the Secret to the egress overlay, which needs it before it can render.
    Keep the real name out of this public repository.
    Verify `https://<mac-tailnet-fqdn>/health` works from a tailnet-connected device
    before testing egress.
