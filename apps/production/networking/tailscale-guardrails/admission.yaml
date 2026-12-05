@@ -1,0 +1,155 @@
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tailscale-service-egress
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [services]
+  variables:
+    - name: operator
+      expression: request.userInfo.username == 'system:serviceaccount:tailscale:operator'
+    - name: flux
+      expression: request.userInfo.username == 'system:serviceaccount:flux-system:kustomize-controller'
+    - name: peerService
+      expression: >-
+        request.namespace == 'hermes' &&
+        (request.name == 'hermes-mac-egress' ||
+         (object != null && object.metadata.name == 'hermes-mac-egress'))
+    - name: annotations
+      expression: 'object != null && has(object.metadata.annotations) ? object.metadata.annotations : {}'
+    - name: optsIn
+      expression: >-
+        object != null &&
+        ((has(object.spec.loadBalancerClass) && object.spec.loadBalancerClass == 'tailscale') ||
+         variables.annotations.exists(key, key.startsWith('tailscale.com/')))
+    - name: approvedShape
+      expression: >-
+        object != null && object.spec.type == 'ExternalName' &&
+        object.spec.ports.size() == 1 &&
+        object.spec.ports.all(port, port.port == 443 && port.protocol == 'TCP') &&
+        'tailscale.com/tailnet-fqdn' in variables.annotations &&
+        variables.annotations['tailscale.com/tailnet-fqdn'].endsWith('.ts.net') &&
+        'tailscale.com/proxy-group' in variables.annotations &&
+        variables.annotations['tailscale.com/proxy-group'] == 'hermes-egress' &&
+        variables.annotations.all(key, !key.startsWith('tailscale.com/') ||
+          key in ['tailscale.com/tailnet-fqdn', 'tailscale.com/proxy-group'])
+  validations:
+    - expression: >-
+        (!variables.peerService && !variables.optsIn) ||
+        (variables.operator && request.namespace == 'tailscale') ||
+        (variables.peerService &&
+          ((variables.flux && (request.operation == 'DELETE' || variables.approvedShape)) ||
+           (variables.operator && request.operation == 'UPDATE' && variables.approvedShape &&
+            variables.annotations == oldObject.metadata.annotations)))
+      message: Tailscale Services are limited to the Flux-managed Hermes HTTPS egress and operator reconciliation.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tailscale-service-egress
+spec:
+  policyName: tailscale-service-egress
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tailscale-no-ingress
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [ingresses]
+  validations:
+    - expression: >-
+        (!has(object.spec.ingressClassName) || object.spec.ingressClassName != 'tailscale') &&
+        (!has(object.metadata.annotations) || object.metadata.annotations.all(key,
+          !key.startsWith('tailscale.com/') &&
+          (key != 'kubernetes.io/ingress.class' || object.metadata.annotations[key] != 'tailscale')))
+      message: This operator installation is egress only; Tailscale Ingress is not permitted.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tailscale-no-ingress
+spec:
+  policyName: tailscale-no-ingress
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tailscale-management
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['*']
+        apiVersions: ['*']
+        operations: [CREATE, UPDATE, DELETE, CONNECT]
+        resources: ['*/*']
+        scope: Namespaced
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [namespaces, namespaces/finalize]
+        scope: Cluster
+      - apiGroups: [tailscale.com]
+        apiVersions: ['*']
+        operations: [CREATE, UPDATE, DELETE]
+        resources: ['*/*']
+        scope: Cluster
+  matchConditions:
+    - name: operator-scope
+      expression: >-
+        request.namespace == 'tailscale' || request.resource.group == 'tailscale.com' ||
+        (request.resource.group == '' && request.resource.resource == 'namespaces' &&
+          (request.name == 'tailscale' || (object != null && object.metadata.name == 'tailscale')))
+  validations:
+    - expression: >-
+        'system:masters' in request.userInfo.groups ||
+        request.userInfo.username in [
+          'system:serviceaccount:flux-system:kustomize-controller',
+          'system:serviceaccount:flux-system:helm-controller',
+          'system:serviceaccount:tailscale:operator',
+          'system:serviceaccount:kube-system:namespace-controller'
+        ] ||
+        (request.namespace == 'tailscale' &&
+          (request.userInfo.username in [
+            'system:kube-scheduler',
+            'system:serviceaccount:kube-system:deployment-controller',
+            'system:serviceaccount:kube-system:endpoint-controller',
+            'system:serviceaccount:kube-system:endpointslice-controller',
+            'system:serviceaccount:kube-system:endpointslicemirroring-controller',
+            'system:serviceaccount:kube-system:generic-garbage-collector',
+            'system:serviceaccount:kube-system:pod-garbage-collector',
+            'system:serviceaccount:kube-system:replicaset-controller',
+            'system:serviceaccount:kube-system:root-ca-cert-publisher',
+            'system:serviceaccount:kube-system:service-account-controller',
+            'system:serviceaccount:kube-system:statefulset-controller'
+          ] ||
+          (request.userInfo.username == 'system:serviceaccount:tailscale:hermes-egress' &&
+            request.resource.group == '' &&
+            ((request.resource.resource == 'secrets' && request.operation == 'UPDATE') ||
+             (request.resource.resource == 'events' && request.operation in ['CREATE', 'UPDATE']))) ||
+          ('system:nodes' in request.userInfo.groups && request.resource.group == '' &&
+            ((request.operation == 'UPDATE' && request.resource.resource == 'pods' && request.subResource == 'status') ||
+             (request.operation == 'CREATE' && request.resource.resource == 'serviceaccounts' && request.subResource == 'token')))))
+      message: The Tailscale namespace and operator resources are limited to trusted infrastructure controllers and administrators.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tailscale-management
+spec:
+  policyName: tailscale-management
+  validationActions: [Deny]

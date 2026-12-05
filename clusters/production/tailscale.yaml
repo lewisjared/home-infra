@@ -5,6 +5,8 @@ metadata:
   name: tailscale-operator
   namespace: flux-system
 spec:
+  # Do not load tailnet OAuth credentials until preview access is scoped.
+  suspend: true
   interval: 10m
   path: ./apps/production/networking/tailscale-operator
   prune: true
@@ -12,7 +14,7 @@ spec:
     kind: GitRepository
     name: flux-system
   dependsOn:
-    - name: core
+    - name: tailscale-guardrails
   decryption:
     provider: sops
     secretRef:
@@ -44,3 +46,18 @@ spec:
       - kind: Secret
         name: hermes-tailnet-target
         optional: false
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tailscale-guardrails
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./apps/production/networking/tailscale-guardrails
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: core

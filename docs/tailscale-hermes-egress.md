@@ -1,8 +1,10 @@
 # Hermes outbound access to a Tailscale peer
 
-The Tailscale Kubernetes Operator manages a dedicated egress `ProxyGroup` and a service for one HTTPS peer. The proxy group admits traffic from pods labelled `app.kubernetes.io/name=hermes` in the `hermes` namespace. This setup does not advertise subnet routes, run an exit node, open cluster ingress, or change CoreDNS. The Hermes API bearer credential is separate from the operator OAuth credential and is not needed for the health probe.
+The Tailscale Kubernetes Operator manages a dedicated egress `ProxyGroup` and a service for one HTTPS peer. The proxy group admits traffic from pods labelled `app.kubernetes.io/name=hermes` in the `hermes` namespace. Admission guardrails limit Tailscale Service opt-ins, reject Tailscale Ingress, and restrict writes in the dedicated privileged `tailscale` namespace. This setup does not advertise subnet routes, run an exit node, or change CoreDNS. The Hermes API bearer credential is separate from the operator OAuth credential and is not needed for the health probe.
 
 ## Bootstrap prerequisites
+
+The operator Kustomization is **suspended in Git** as a rollout interlock, not a security boundary. Admission policy guards writes, not Secret reads. The existing `vela-preview` identity can read Secrets cluster-wide and can create workloads outside preview namespaces. Before adding any tailnet credentials or removing the suspension, scope that identity to preview namespaces (or otherwise enforce the same boundary). Verify that it cannot read or list Secrets or create workloads in `tailscale` or `hermes`. Do not resume the operator manually; remove the Git activation gate in a reviewed change after verifying this prerequisite.
 
 1. In the tailnet policy, add `tag:k8s-operator` and let it own `tag:k8s-hermes-egress`. Grant `tag:k8s-hermes-egress` access only to the Mac on TCP 443, using a destination selector that actually matches that device. Check existing broad grants: Tailscale grants are additive. Do not grant blanket tailnet access or retag the Mac without considering the effect on its existing access.
 2. In Tailscale **Trust credentials**, create an OAuth client tagged `tag:k8s-operator`, with write access for **Services**, **Devices Core**, and **Auth Keys**, as in the [operator installation guide](https://tailscale.com/docs/kubernetes-operator/install-operator). Provision `tailscale/operator-oauth` with `client_id` and `client_secret` through the cluster's SOPS secret workflow. If bootstrapping via GitOps, put this encrypted Secret in the operator overlay, where Flux can create the namespace and Secret together. Don't put credentials in Helm values, the PR, shell history, or chat.
@@ -13,12 +15,15 @@ Without the OAuth Secret the operator won't start; without the target Secret Flu
 ## Verify the egress route after deploy
 
 ```sh
+flux get kustomizations tailscale-guardrails
 flux get kustomizations tailscale-operator
 flux get kustomizations hermes-tailnet-egress
 kubectl -n tailscale get helmrelease tailscale-operator
 kubectl -n hermes wait svc/hermes-mac-egress \
   --for=condition=TailscaleEgressSvcReady=true --timeout=5m
 ```
+
+Verify that an unrelated namespace cannot opt a Service into Tailscale egress or ingress, that the proxy StatefulSet schedules its pod, and that an unapproved pod cannot reach the egress proxy. Verify the operator-written `spec.externalName` remains unchanged after a second Flux reconciliation. The Service uses `IfNotPresent` so Flux supplies the initial placeholder but does not reset it later. To change its destination or ports, make a reviewed Git change and coordinate controlled recreation; the old Service spec is not patched in place.
 
 Run the following **inside the Hermes pod**, setting `MAC_FQDN` to the same hostname used above:
 
