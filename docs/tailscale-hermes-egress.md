@@ -34,10 +34,12 @@ remove the Git activation gate in a reviewed change after verifying this prerequ
 2. In Tailscale **Trust credentials**, create an OAuth client tagged `tag:k8s-operator`,
    with write access for **Services**, **Devices Core**, and **Auth Keys**,
    as in the [operator installation guide](https://tailscale.com/docs/kubernetes-operator/install-operator).
-   Provision `tailscale/operator-oauth` with `client_id` and `client_secret`
-   through the cluster's SOPS secret workflow.
-   If bootstrapping via GitOps, put this encrypted Secret in the operator overlay,
-   where Flux can create the namespace and Secret together.
+   The operator overlay carries the SOPS-encrypted `tailscale/operator-oauth`
+   Secret with `client_id` and `client_secret`.
+   Rotate both fields together using the SOPS workflow.
+   A Tailscale node auth key is not an OAuth client secret.
+   Verify the replacement client can obtain a token with those scopes and `tag:k8s-operator`
+   before committing an encrypted update.
    Don't put credentials in Helm values, the PR, shell history, or chat.
 3. The SOPS-enabled operator overlay carries `flux-system/hermes-tailnet-target`.
    Its encrypted `HERMES_MAC_TAILNET_FQDN` field contains the Mac's bare MagicDNS name.

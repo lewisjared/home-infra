@@ -3,4 +3,5 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - hermes-tailnet-target.sops.yaml
+  - operator-oauth.sops.yaml
   - helmrelease.yaml
