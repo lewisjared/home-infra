@@ -30,6 +30,18 @@ spec:
     processClusterGenerator: false
     processClusterPushSecret: false
     processPushSecret: false
+    # Reuse cert-manager so the chart need not deploy a certificate controller
+    # with cluster-wide Secret permissions.
+    webhook:
+      certManager:
+        enabled: true
+        cert:
+          issuerRef:
+            group: cert-manager.io
+            kind: Issuer
+            name: bitwarden-sdk
+    certController:
+      create: false
     rbac:
       serviceAccountTokenCreate: false
       aggregateToView: false

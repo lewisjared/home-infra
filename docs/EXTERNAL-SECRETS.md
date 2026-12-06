@@ -7,6 +7,8 @@ not create a Bitwarden store, grant access to a Bitwarden project, or replace an
 existing SOPS-managed Secret. The SDK listens on an internal Service with TLS
 issued by cert-manager and accepts ingress from the ESO controller pods only.
 The cluster-wide Reloader restarts the SDK when `bitwarden-tls-certs` changes.
+cert-manager also manages the ESO admission webhook certificate; the chart's
+separate certificate controller is disabled so it cannot read cluster Secrets.
 
 ## Canary setup
 
