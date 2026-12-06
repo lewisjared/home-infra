@@ -45,6 +45,8 @@ spec:
       createPushSecret: false
     bitwarden-sdk-server:
       enabled: true
+      deploymentAnnotations:
+        secret.reloader.stakater.com/reload: bitwarden-tls-certs
       image:
         tls:
           enabled: true

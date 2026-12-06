@@ -6,6 +6,7 @@ stage scopes the sync controller to the `external-secrets` namespace. It does
 not create a Bitwarden store, grant access to a Bitwarden project, or replace any
 existing SOPS-managed Secret. The SDK listens on an internal Service with TLS
 issued by cert-manager and accepts ingress from the ESO controller pods only.
+The cluster-wide Reloader restarts the SDK when `bitwarden-tls-certs` changes.
 
 ## Canary setup
 
