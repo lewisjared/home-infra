@@ -124,6 +124,13 @@ spec:
           'system:serviceaccount:kube-system:namespace-controller'
         ] ||
         (request.namespace == 'tailscale' &&
+          request.userInfo.username == 'system:serviceaccount:flux-system:source-controller' &&
+          request.operation == 'UPDATE' &&
+          request.resource.group == 'source.toolkit.fluxcd.io' &&
+          ((request.resource.resource == 'helmrepositories' && request.name == 'tailscale') ||
+           (request.resource.resource == 'helmcharts' && request.name == 'tailscale-tailscale-operator')) &&
+          request.subResource in ['', 'status'] && object.spec == oldObject.spec) ||
+        (request.namespace == 'tailscale' &&
           (request.userInfo.username in [
             'system:kube-scheduler',
             'system:serviceaccount:kube-system:deployment-controller',
