@@ -1,7 +1,9 @@
+# One Service per peer gateway, named `peer-<node>-egress` (docs/hermes-peering.md).
+# Port 80 targets the node's `tailscale serve --http=80`, so `hermes peer` needs no cluster DNS for the tailnet name.
 apiVersion: v1
 kind: Service
 metadata:
-  name: hermes-mac-egress
+  name: peer-mac-egress
   namespace: hermes
   annotations:
     kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
@@ -13,6 +15,6 @@ spec:
   # IfNotPresent prevents Flux from resetting the generated CNAME.
   externalName: unconfigured.invalid
   ports:
-    - name: https
-      port: 443
+    - name: http
+      port: 80
       protocol: TCP

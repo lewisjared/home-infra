@@ -13,7 +13,7 @@ spec:
   policyTypes:
     - Ingress
 ---
-# Allow only Traefik to reach the internal dashboard Service.
+# Allow only Traefik to reach the dashboard and the peer API.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -33,6 +33,8 @@ spec:
       ports:
         - protocol: TCP
           port: 9119
+        - protocol: TCP
+          port: 8642
 ---
 # Allow Alertmanager to post alerts to the Hermes webhook adapter.
 apiVersion: networking.k8s.io/v1

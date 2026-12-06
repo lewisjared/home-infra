@@ -54,3 +54,10 @@ kubectl -n hermes exec -it deploy/hermes -c main -- sh -c '
   hermes config set dashboard.trusted_proxies "[10.244.0.0/16]"'
 kubectl -n hermes rollout restart deploy/hermes
 ```
+
+## Peering
+
+The API server listens on 8642 for `hermes peer` from other gateways,
+at `https://hermes-api.home.lewelly.com` on the private gateway.
+Its key is `API_SERVER_KEY` in `/opt/data/.env`.
+See [docs/hermes-peering.md](../../../../docs/hermes-peering.md) to add a node.
