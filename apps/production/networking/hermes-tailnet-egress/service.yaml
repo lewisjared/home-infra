@@ -1,5 +1,5 @@
 # One Service per peer gateway, named `peer-<node>-egress` (docs/hermes-peering.md).
-# Port 80 targets the node's `tailscale serve --http=80`, so `hermes peer` needs no cluster DNS for the tailnet name.
+# Port 80 targets the node's `tailscale serve --tcp=80`, so `hermes peer` needs no cluster DNS for the tailnet name.
 apiVersion: v1
 kind: Service
 metadata:

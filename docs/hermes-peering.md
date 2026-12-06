@@ -17,7 +17,7 @@ Work crosses boards through a peer turn, for example a card whose worker runs `h
   then the `hermes-api` HTTPRoute to port 8642.
   The peer URL is `https://hermes-api.home.lewelly.com`.
 - Cluster to node goes through the Tailscale operator egress `ProxyGroup`,
-  one ExternalName Service per node, then the node's `tailscale serve --http=80`.
+  one ExternalName Service per node, then the node's `tailscale serve --tcp=80`.
   The peer URL is `http://peer-<node>-egress.hermes.svc.cluster.local`.
 
 Cluster to node uses plain HTTP to the egress proxy.
@@ -41,11 +41,13 @@ It has no Authelia in front, because the API checks its own bearer key.
    API_SERVER_KEY=<openssl rand -hex 32>
    ```
 
-2. Expose it on the tailnet over HTTP:
+2. Expose it on the tailnet as a raw TCP forward:
 
    ```sh
-   tailscale serve --bg --http=80 http://127.0.0.1:8642
+   tailscale serve --bg --tcp=80 tcp://127.0.0.1:8642
    ```
+
+   Not `--http=80`: HTTP serve routes by `Host`, so it returns 404 for the cluster's Service name.
 
 3. In the tailnet policy, grant `tag:k8s-hermes-egress` TCP 80 on that node only.
    Tailscale grants are additive, so check existing broad grants.
