@@ -145,6 +145,7 @@ graph TD
     apps["apps<br/>(media, homepage, climate-ref, github-runners)"]
 
     bootstrap --> core
+    bootstrap --> external-secrets
     core --> storage
     core --> security
     core --> monitoring
