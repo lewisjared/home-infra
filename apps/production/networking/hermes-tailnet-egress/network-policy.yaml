@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-hermes-egress-proxy-ingress
+  namespace: tailscale
+spec:
+  podSelector:
+    matchLabels:
+      tailscale.com/managed: 'true'
+      tailscale.com/parent-resource: hermes-egress
+      tailscale.com/parent-resource-type: proxygroup
+  policyTypes:
+    - Ingress
+  ingress:
+    # The operator assigns the backend port dynamically; this ProxyGroup
+    # is dedicated to the one Hermes destination.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: hermes

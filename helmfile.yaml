@@ -41,5 +41,7 @@ repositories:
     url: https://seaweedfs.github.io/seaweedfs/helm
   - name: stakater
     url: https://stakater.github.io/stakater-charts
+  - name: tailscale
+    url: https://pkgs.tailscale.com/helmcharts
   - name: traefik
     url: https://traefik.github.io/charts

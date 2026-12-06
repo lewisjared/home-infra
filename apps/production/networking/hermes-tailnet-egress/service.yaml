@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-mac-egress
+  namespace: hermes
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+    tailscale.com/tailnet-fqdn: '${HERMES_MAC_TAILNET_FQDN}'
+    tailscale.com/proxy-group: hermes-egress
+spec:
+  type: ExternalName
+  # Kubernetes requires an initial value; the operator replaces it.
+  # IfNotPresent prevents Flux from resetting the generated CNAME.
+  externalName: unconfigured.invalid
+  ports:
+    - name: https
+      port: 443
+      protocol: TCP
