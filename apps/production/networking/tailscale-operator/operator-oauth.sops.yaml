@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: operator-oauth
+  namespace: tailscale
+type: Opaque
+stringData:
+  client_id: ENC[AES256_GCM,data:kux0xnKy4DJsLpo+oaKfqOA=,iv:hR3Nud9bJNSd33pbd68kMZfK85EVijvfsOjHSienHFQ=,tag:DYz4SfD9qnZZbk9Rc3Ceew==,type:str]
+  client_secret: ENC[AES256_GCM,data:BfL6PwKgRqG9gtdmGbMpezWrcqBPMSH9v4pUawyzua/uuOBB/ZGNIur90GLOvrHYP1LAR9djOGcAipoYAI2a,iv:Z8NQ7FzfoJzlx99XiHcEOHYrGeBJzC5Znzb7txS5OZA=,tag:Z5d05K2XoEsQ5zl7jqqHhg==,type:str]
+sops:
+  encrypted_regex: ^(data|stringData)$
+  lastmodified: "2026-12-06T00:29:48Z"
+  mac: ENC[AES256_GCM,data:WypyFdhtVloy81NE8IqgPXlm9g+XR5QHlaTklj6BgLcg7As6FawJyzBxT5UkXonD+xKiYtkHGEDWpoGL5zpecE/bK1lpgWYhFqbAjl6ZF/Kv4wwr1MvFrVHdNA2hdE8/i7WZ5QYNLZDvr54KF0v8eAmSXLbSR/Ix3NAbTk7iUbI=,iv:RC4aImr7ZnfxefKBDoSFyPggNNm/iA17tOazxDeQPqo=,tag:LdQcgQAFG2J3KaKv5QVFPQ==,type:str]
+  pgp:
+    - created_at: "2026-12-06T00:29:48Z"
+      enc: |-
+        -----BEGIN PGP MESSAGE-----
+
+        hF4DG75A0M95pbgSAQdA/ramDfqXJFNubBHxsw3RDEiRuwWaGUU6yCfz4u47wGkw
+        o1i1hj6yHz0bQMK+SZLhrBMQDQdEsE+6zR0YsvlHvDHg+2rGlgjeUEO7w7+RUnR0
+        0lwBrQgQO7F8rx7rJFyepANUy/Pm8uphcZQteLQ+wCLh8Vd5oqUzP+n9/UgMjqHf
+        dVqc4UvaCIQMJbFEEbmKKNPznH37+bImASfEGf4Zlp06At3FlRTIUPi677V8OQ==
+        =DS1U
+        -----END PGP MESSAGE-----
+      fp: 069DD0015041A4D8B4FBF3C9848F5EA65E3CFB0F
+  version: 3.13.3
