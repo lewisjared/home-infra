@@ -54,3 +54,17 @@ kubectl -n hermes exec -it deploy/hermes -c main -- sh -c '
   hermes config set dashboard.trusted_proxies "[10.244.0.0/16]"'
 kubectl -n hermes rollout restart deploy/hermes
 ```
+
+## Tools on the PVC
+
+The image lacks the infra CLIs, so they live in `/opt/data/bin` on the PVC.
+`install-tools.sh` pins and installs them (kubectl, talosctl, flux, helm, kustomize, yq, jq, gh, bws, uv).
+Rerun it after a fresh PVC or a version bump:
+
+```bash
+kubectl -n hermes exec -i deploy/hermes -c main -- su -s /bin/sh hermes -c 'sh -s' < apps/production/apps/hermes/install-tools.sh
+```
+
+It installs gh as `gh-real`.
+`/opt/data/bin/gh` is a wrapper that loads `GITHUB_TOKEN` from Hermes' secret sources per call,
+because Hermes strips GitHub tokens from terminal children.
