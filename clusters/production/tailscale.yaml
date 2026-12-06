@@ -5,8 +5,7 @@ metadata:
   name: tailscale-operator
   namespace: flux-system
 spec:
-  # Do not load tailnet OAuth credentials until preview access is scoped.
-  suspend: true
+  suspend: false
   interval: 10m
   path: ./apps/production/networking/tailscale-operator
   prune: true
