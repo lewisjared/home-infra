@@ -19,8 +19,8 @@ spec:
     - name: peerService
       expression: >-
         request.namespace == 'hermes' &&
-        (request.name == 'hermes-mac-egress' ||
-         (object != null && object.metadata.name == 'hermes-mac-egress'))
+        (request.name.endsWith('-egress') ||
+         (object != null && object.metadata.name.endsWith('-egress')))
     - name: annotations
       expression: 'object != null && has(object.metadata.annotations) ? object.metadata.annotations : {}'
     - name: optsIn
@@ -32,7 +32,7 @@ spec:
       expression: >-
         object != null && object.spec.type == 'ExternalName' &&
         object.spec.ports.size() == 1 &&
-        object.spec.ports.all(port, port.port == 443 && port.protocol == 'TCP') &&
+        object.spec.ports.all(port, port.port in [80, 443] && port.protocol == 'TCP') &&
         'tailscale.com/tailnet-fqdn' in variables.annotations &&
         variables.annotations['tailscale.com/tailnet-fqdn'].endsWith('.ts.net') &&
         'tailscale.com/proxy-group' in variables.annotations &&
@@ -47,7 +47,7 @@ spec:
           ((variables.flux && (request.operation == 'DELETE' || variables.approvedShape)) ||
            (variables.operator && request.operation == 'UPDATE' && variables.approvedShape &&
             variables.annotations == oldObject.metadata.annotations)))
-      message: Tailscale Services are limited to the Flux-managed Hermes HTTPS egress and operator reconciliation.
+      message: Tailscale Services are limited to Flux-managed Hermes peer egress and operator reconciliation.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

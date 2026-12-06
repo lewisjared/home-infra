@@ -69,6 +69,9 @@ spec:
               # Allow them so the agent can inspect in-cluster service URLs
               # while debugging, in addition to normal internet/GitHub access.
               HERMES_ALLOW_PRIVATE_URLS: "true"
+              # Peer API for `hermes peer` (docs/hermes-peering.md). API_SERVER_KEY lives in /opt/data/.env.
+              API_SERVER_HOST: 0.0.0.0
+              API_SERVER_PORT: "8642"
               # Sign-in for the gateway's Webapp (webapp.* in /opt/data/config.yaml, see README).
               # The HTTPRoute adds no separate ForwardAuth.
               HERMES_DASHBOARD_OIDC_ISSUER: https://auth.home.lewelly.com
@@ -169,6 +172,8 @@ spec:
             port: 9119
           webhook:
             port: 8644
+          api:
+            port: 8642
       vault-sync:
         controller: main
         type: LoadBalancer
