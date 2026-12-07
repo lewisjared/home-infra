@@ -51,9 +51,13 @@ spec:
           storageClass: rook-ceph-block-ephemeral
           size: 5Gi
       env:
-        # One model for every operation; HINDSIGHT_API_LLM_API_KEY comes from existingSecret.
-        HINDSIGHT_API_LLM_PROVIDER: openai
+        # One model for every operation, on the owner's ChatGPT plan (Sign in with ChatGPT).
+        # The server starts without a login; LLM calls fail until the README sign-in is done.
+        HINDSIGHT_API_LLM_PROVIDER: chatgpt
         HINDSIGHT_API_LLM_MODEL: gpt-6-luna
+        # Refresh tokens rotate, so the credential directory must be writable and survive restarts.
+        HINDSIGHT_API_LLM_CHATGPT_HOME: /home/hindsight/.cache/chatgpt
+        HINDSIGHT_API_SKIP_LLM_VERIFICATION: "true"
         HINDSIGHT_API_LLM_MAX_CONCURRENT: "4"
         HINDSIGHT_API_EMBEDDINGS_PROVIDER: local
         HINDSIGHT_API_RERANKER_PROVIDER: local

@@ -28,9 +28,30 @@ is covered by the shared PostgreSQL backup policy; see
 holds downloadable embedding and reranking weights only. It is not memory and
 is not backed up. Initial startup may need outbound access to Hugging Face.
 Retrieval uses local CPU models.
-Extraction, consolidation, reflection and page refreshes use OpenAI `gpt-6-luna`,
-so memory content leaves the cluster for OpenAI.
-The OpenAI key is `HINDSIGHT_API_LLM_API_KEY` in the `hindsight-runtime` Secret.
+Extraction, consolidation, reflection and page refreshes use OpenAI `gpt-6-luna`
+on the owner's personal ChatGPT plan, through Hindsight's `chatgpt` provider (OAuth, no API key).
+Memory content leaves the cluster for OpenAI.
+The plan's usage limit is shared with Codex and other apps; when it is reached,
+Hindsight defers retain and consolidation and retries later.
+
+The OAuth credential lives in `/home/hindsight/.cache/chatgpt` on the model-cache PVC,
+because refresh tokens rotate and the server must write them back.
+That PVC is not backed up: if it is lost, sign in again.
+
+### Sign in with ChatGPT
+
+The server starts without a login, and recall works, but every LLM call fails until sign-in.
+From a workstation with cluster-admin `kubectl` and a browser, run:
+
+```bash
+kubectl -n hindsight port-forward deploy/hindsight-api 1455:1455 >/dev/null & pf=$!; sleep 2; kubectl -n hindsight exec -it deploy/hindsight-api -- hindsight-admin chatgpt login --no-browser; kill $pf; kubectl -n hindsight rollout restart deploy/hindsight-api
+```
+
+Open the printed URL, approve the request including ChatGPT plan usage,
+and let the redirect reach `127.0.0.1:1455` through the port-forward.
+The restart loads the new session.
+Check it with `kubectl -n hindsight exec deploy/hindsight-api -- hindsight-admin chatgpt status`,
+which prints account, scopes and expiry but no token values.
 
 ## Rollout checks
 
@@ -45,7 +66,7 @@ The OpenAI key is `HINDSIGHT_API_LLM_API_KEY` in the `hindsight-runtime` Secret.
 3. Use synthetic facts to check explicit retain and recall from a fresh session;
    repeat after an API pod replacement and against an isolated database restore.
    Test corrections, conflicting facts and long turns before enabling automatic
-   retention. Monitor the async queue, latency and OpenAI spend.
+   retention. Monitor the async queue, latency and ChatGPT plan usage.
 
 The API allows four concurrent LLM requests. Prefer recall for interactive use:
 reflection makes several LLM calls. Hermes can also send recalled content to its
