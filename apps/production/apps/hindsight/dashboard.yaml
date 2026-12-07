@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hindsight-dashboard
+  namespace: hindsight
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &dashboard
+      app.kubernetes.io/name: hindsight
+      app.kubernetes.io/component: dashboard
+  template:
+    metadata:
+      labels: *dashboard
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dashboard
+          image: images.hindsight.ai/hindsight-control-plane:1.3.1@sha256:f3ebcf07073f7e18345907b8ee0776066f05ae46b40f01af3568fe0db217532c
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: HINDSIGHT_CP_PORT
+              value: "3000"
+            - name: HINDSIGHT_CP_DATAPLANE_API_URL
+              value: http://hindsight-api.hindsight.svc.cluster.local:8888
+            - name: HINDSIGHT_CP_DATAPLANE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hindsight-runtime
+                  key: HINDSIGHT_API_TENANT_API_KEY
+            - name: HINDSIGHT_CP_WRAPPED_ENABLED
+              value: "false"
+          readinessProbe:
+            tcpSocket:
+              port: http
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hindsight-dashboard
+  namespace: hindsight
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: hindsight
+    app.kubernetes.io/component: dashboard
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
