@@ -14,7 +14,6 @@ spec:
     name: flux-system
   dependsOn:
     - name: database-clusters
-    - name: ollama-mole
     # Apply the owner-only Authelia policy before publishing the dashboard route.
     - name: security
   decryption:

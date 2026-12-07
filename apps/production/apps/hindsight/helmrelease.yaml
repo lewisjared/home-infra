@@ -51,11 +51,10 @@ spec:
           storageClass: rook-ceph-block-ephemeral
           size: 5Gi
       env:
-        HINDSIGHT_API_LLM_PROVIDER: ollama
-        HINDSIGHT_API_LLM_BASE_URL: http://ollama-mole-raw.ollama-mole.svc.cluster.local:11434/v1
-        HINDSIGHT_API_LLM_MODEL: hf.co/unsloth/gemma-4-E4B-it-GGUF:UD-Q4_K_XL
-        HINDSIGHT_API_LLM_OLLAMA_NUM_CTX: "8192"
-        HINDSIGHT_API_LLM_MAX_CONCURRENT: "1"
+        # One model for every operation; HINDSIGHT_API_LLM_API_KEY comes from existingSecret.
+        HINDSIGHT_API_LLM_PROVIDER: openai
+        HINDSIGHT_API_LLM_MODEL: gpt-6-luna
+        HINDSIGHT_API_LLM_MAX_CONCURRENT: "4"
         HINDSIGHT_API_EMBEDDINGS_PROVIDER: local
         HINDSIGHT_API_RERANKER_PROVIDER: local
         HINDSIGHT_API_TENANT_EXTENSION: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension

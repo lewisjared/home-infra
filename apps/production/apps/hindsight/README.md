@@ -26,8 +26,11 @@ CNPG owns the application database, the `vector` extension, and the dedicated
 is covered by the shared PostgreSQL backup policy; see
 [PostgreSQL restore](../../../../docs/postgres-restore.md). The chart cache PVC
 holds downloadable embedding and reranking weights only. It is not memory and
-is not backed up. Initial startup may need outbound access to Hugging Face;
-inference uses mole's Ollama, and retrieval uses local CPU models.
+is not backed up. Initial startup may need outbound access to Hugging Face.
+Retrieval uses local CPU models.
+Extraction, consolidation, reflection and page refreshes use OpenAI `gpt-6-luna`,
+so memory content leaves the cluster for OpenAI.
+The OpenAI key is `HINDSIGHT_API_LLM_API_KEY` in the `hindsight-runtime` Secret.
 
 ## Rollout checks
 
@@ -42,12 +45,11 @@ inference uses mole's Ollama, and retrieval uses local CPU models.
 3. Use synthetic facts to check explicit retain and recall from a fresh session;
    repeat after an API pod replacement and against an isolated database restore.
    Test corrections, conflicting facts and long turns before enabling automatic
-   retention. Monitor the async queue and latency while Ollama serves other work.
+   retention. Monitor the async queue, latency and OpenAI spend.
 
-The API uses the installed Gemma 4 E4B model with an 8K context and one concurrent
-LLM request. Prefer recall for interactive use: reflection makes several slower
-LLM calls. Even with local memory inference, Hermes can send recalled content to
-its configured chat provider. Only store content appropriate for that provider.
+The API allows four concurrent LLM requests. Prefer recall for interactive use:
+reflection makes several LLM calls. Hermes can also send recalled content to its
+configured chat provider. Only store content appropriate for both providers.
 
 To roll back the pilot, disable the external memory provider on the test profile
 before reverting the Hindsight app registration. Leave the database, login and
