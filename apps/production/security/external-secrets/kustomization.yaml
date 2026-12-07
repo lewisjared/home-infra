@@ -5,3 +5,4 @@ resources:
   - helmrelease.yaml
   - bitwarden-tls.yaml
   - bitwarden-networkpolicy.yaml
+  - bitwarden-canary.yaml
