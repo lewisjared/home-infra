@@ -1,9 +1,25 @@
 # Hindsight memory pilot
 
 Hindsight runs on `http://hindsight-api.hindsight.svc.cluster.local:8888`.
-Only Hermes pods in the `hermes` namespace can reach the ClusterIP API. The
+Only Hermes pods in the `hermes` namespace and the private dashboard can reach the ClusterIP API. The
 bearer key grants access to the service, not just one bank. There is no public
-route, UI, or MCP endpoint. Do not grant the shared key to untrusted profiles.
+API route or MCP endpoint. Do not grant the shared key to untrusted profiles.
+
+## Private dashboard
+
+Use <https://hindsight.home.lewelly.com> from the private network.
+Authelia requires 2FA for `jared` and denies all other users.
+The dashboard proxies API requests server-side; the browser does not receive the API bearer key.
+
+After reconciliation, check that a signed-out browser is challenged on both `/` and `/api/banks`,
+`jared` can reach both after 2FA, and another signed-in user is denied on both.
+Confirm the host is not publicly reachable and an unrelated pod cannot connect directly to either Hindsight service.
+Do not include memory contents or credentials in test evidence.
+
+For rollback, remove the dashboard route first and verify it is gone before removing the exact-host Authelia rules.
+Removing the rules first would allow the broader wildcard policy to apply to any remaining route.
+
+## Storage and inference
 
 CNPG owns the application database, the `vector` extension, and the dedicated
 `hindsight` login. Hindsight runs schema migrations as that login. The database

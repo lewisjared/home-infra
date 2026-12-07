@@ -7,3 +7,5 @@ resources:
   - helmrelease.yaml
   - hindsight-runtime-secret.sops.yaml
   - networkpolicy.yaml
+  - dashboard.yaml
+  - dashboard-route.yaml

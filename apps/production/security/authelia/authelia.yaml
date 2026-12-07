@@ -197,6 +197,14 @@ spec:
           - domain: date-jar-api.home.lewelly.com
             policy: bypass
 
+          # Hindsight exposes durable memories; no fall-through to wildcard bypass.
+          - domain: hindsight.home.lewelly.com
+            policy: two_factor
+            subject:
+              - "user:jared"
+          - domain: hindsight.home.lewelly.com
+            policy: deny
+
           # All other apps - bypass (temporary)
           # Note: *.domain matches subdomains but not apex, so both are needed
           - domain: home.lewelly.com
