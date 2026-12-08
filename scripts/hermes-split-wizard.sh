@@ -656,7 +656,7 @@ s_ssh() {
   say "TrueNAS on mole (10.10.20.20) is manual because the UI replaces the whole key list."
   open_url "https://10.10.20.20/ui/credentials/users"
   step "Local Users → $TRUENAS_SSH_USER → Edit → Authorized Keys: append the public key above. Allow passwordless sudo."
-  step "System → Services: SSH must be running, with root login by key allowed."
+  step "System → Services: SSH must be running."
   pause "Key saved on mole?"
   if ssh_probe "$key" 10.10.20.20 "$TRUENAS_SSH_USER"; then
     say "mole accepts the key."
