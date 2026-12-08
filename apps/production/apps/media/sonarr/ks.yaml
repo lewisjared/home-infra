@@ -15,6 +15,7 @@ spec:
     name: flux-system
   dependsOn:
     - name: media-shared
+    - name: external-secrets-stores
   decryption:
     provider: sops
     secretRef:

@@ -4,7 +4,7 @@ namespace: homepage
 resources:
   - namespace.yaml
   - homepage.yaml
-  - homepage-secret.yaml
+  - externalsecret.yaml
   - configmap.yaml
   - rbac.yaml
   - httproute.yaml

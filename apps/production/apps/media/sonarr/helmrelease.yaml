@@ -46,7 +46,7 @@ spec:
               SONARR__SERVER__PORT: &port 8989
             envFrom:
               - secretRef:
-                  name: sonarr-secret
+                  name: sonarr-runtime
             probes:
               liveness: &probes
                 enabled: true
