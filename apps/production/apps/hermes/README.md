@@ -62,3 +62,16 @@ The API server listens on 8642 for `hermes peer` from other gateways,
 at `https://hermes-api.home.lewelly.com` on the private gateway.
 Its key is `API_SERVER_KEY` in `/opt/data/.env`.
 See [docs/hermes-peering.md](../../../../docs/hermes-peering.md) to add a node.
+
+## Skills
+
+Skills in `hermes/skills/<name>/SKILL.md` are shipped as one `hermes-skill-<name>` ConfigMap each,
+mounted read-only at `/opt/skills/<name>`.
+Hermes reads them through `skills.external_dirs`, which lives in `/opt/data/config.yaml` on the PVC.
+Set it once per gateway:
+
+```bash
+kubectl -n hermes exec -it deploy/hermes -c main -- hermes config set skills.external_dirs '[/opt/skills]'
+```
+
+Local skills on the PVC win on a name clash, so rename a PVC skill before relying on the versioned one.
