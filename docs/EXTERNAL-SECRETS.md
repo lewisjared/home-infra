@@ -35,8 +35,8 @@ The `external-secrets-stores` Kustomization applies it after `external-secrets` 
 
 | Store          | Bitwarden project | Bootstrap Secret in `external-secrets` |
 | -------------- | ----------------- | -------------------------------------- |
-| `cluster`      | home-infra        | `cluster-auth`                         |
-| `hermes-ops`   | Hermes            | `hermes-ops-auth`                      |
+| `cluster`      | cluster           | `cluster-auth`                         |
+| `hermes-ops`   | hermes-ops        | `hermes-ops-auth`                      |
 | `hermes-build` | hermes-build      | `hermes-build-auth`                    |
 
 Each store reads its token from the Secret `<store>-auth` in `external-secrets`, key `token`.
@@ -45,7 +45,6 @@ An `ExternalSecret` may set `remoteRef.key` to an item name instead of a UUID.
 The provider then looks the name up in the store's `projectID`, so names must be unique within each project.
 
 The namespaces each store serves are in `spec.conditions` and are listed in `docs/secrets-migration.md`.
-The `hermes-build` `projectID` is the `REPLACE_WITH_HERMES_BUILD_PROJECT_UUID` placeholder until that project exists.
 Replace it before merging.
 
 ## Bootstrap a store token

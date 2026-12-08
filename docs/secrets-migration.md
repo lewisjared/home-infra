@@ -30,8 +30,8 @@ Any `ExternalSecret` in an allowed namespace can read any item the store's machi
 
 | Store          | Bitwarden project | Namespaces                                           | Holds                                   |
 | -------------- | ----------------- | ---------------------------------------------------- | --------------------------------------- |
-| `cluster`      | home-infra        | every namespace except hermes, hermes-build and jobs | Every platform, data and app credential |
-| `hermes-ops`   | Hermes            | hermes                                               | Miso's runtime credentials              |
+| `cluster`      | cluster           | every namespace except hermes, hermes-build and jobs | Every platform, data and app credential |
+| `hermes-ops`   | hermes-ops        | hermes                                               | Miso's runtime credentials              |
 | `hermes-build` | hermes-build      | hermes-build                                         | Build's runtime and backup credentials  |
 
 The `cluster` store uses a `namespaceSelector` with `NotIn` on `kubernetes.io/metadata.name`,
@@ -41,7 +41,7 @@ A compromised app namespace can therefore reach platform credentials such as Clo
 This is the accepted cost of the three-project limit.
 The boundary that stays is between the cluster and the two Hermes gateways, and between Miso and Build.
 
-Keys both gateways need (Hindsight, Exa, model keys) and the Kopia repository credentials are copied into each Hermes project.
+Keys both gateways need (Hindsight, Exa, model keys) and the Kopia repository credentials are copied into both hermes projects.
 A copy must be updated in every project when it rotates.
 
 Each store reads its machine account token from a bootstrap Secret `<store>-auth` (key `token`) in `external-secrets`.
@@ -174,8 +174,8 @@ The ones that need care beyond "issue a new credential":
 
 `KOPIA_PASSWORD` is the encryption key of the one shared Kopia repository, so it cannot be rotated per app.
 The five `volsync-secret` files hold the same `KOPIA_REPOSITORY` and `KOPIA_PASSWORD`.
-They move together in wave 5, as one Bitwarden item pair in home-infra feeding four `ExternalSecret`s through `cluster`.
-The `hermes` and `hermes-build` copies live in the Hermes and hermes-build projects and change in the same step.
+They move together in wave 5, as one Bitwarden item pair in the cluster project feeding four `ExternalSecret`s through `cluster`.
+The `hermes` and `hermes-build` copies live in the hermes-ops and hermes-build projects and change in the same step.
 
 1. Pause the VolSync `ReplicationSource`s so no mover runs mid-change.
 2. Run `kopia repository change-password` once against the shared repository.
