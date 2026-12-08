@@ -49,6 +49,9 @@ Application secrets such as `GITHUB_TOKEN` live in the Bitwarden Secrets Manager
 Hermes strips GitHub tokens from terminal children, so tools load them through Hermes's secret loader.
 The Secret `hermes-runtime` only holds `BWS_ACCESS_TOKEN` (Miso's gateway token, read and write on hermes-ops and cluster).
 `externalsecret.yaml` syncs it from the `hermes-ops` store.
+Children lose it with the other tokens, so the Secret is also mounted at `/etc/hermes-runtime`.
+The `gh` wrapper on the PVC (`/opt/data/bin/gh`) reads it from there before loading `GITHUB_TOKEN`.
+`git` uses that wrapper as its credential helper.
 
 The gateway serves the Webapp at <https://hermes.home.lewelly.com>, signed in through Authelia.
 Its settings live in `/opt/data/config.yaml` on the PVC.

@@ -254,6 +254,16 @@ spec:
             syncthing:
               - path: /var/run/secrets/kubernetes.io/serviceaccount
                 readOnly: true
+      # Hermes strips tokens from child env, so /opt/data/bin/gh reads BWS_ACCESS_TOKEN from this file.
+      runtime-secret:
+        type: secret
+        name: hermes-runtime
+        defaultMode: 0440
+        advancedMounts:
+          main:
+            main:
+              - path: /etc/hermes-runtime
+                readOnly: true
       kubeconfig:
         type: configMap
         name: hermes-kubeconfig
