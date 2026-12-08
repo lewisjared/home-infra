@@ -54,7 +54,7 @@ spec:
               value: "home.lewelly.com"
           envFrom:
             - secretRef:
-                name: homepage-media-keys
+                name: homepage-keys
           ports:
             - name: http
               containerPort: 3000
