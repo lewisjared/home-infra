@@ -5,6 +5,6 @@ namespace: voice
 resources:
   - namespace.yaml
   - networkpolicy.yaml
-  - voice-secret.yaml
+  - externalsecret.yaml
   - piper.yaml
   - speech-to-phrase.yaml

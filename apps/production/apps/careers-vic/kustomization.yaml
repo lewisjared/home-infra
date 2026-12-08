@@ -4,7 +4,7 @@ kind: Kustomization
 namespace: careers-vic
 resources:
   - namespace.yaml
-  - careers-vic-secret.sops.yaml
+  - externalsecret.yaml
   - middleware.yaml
   - helmrelease.yaml
   - httproute.yaml

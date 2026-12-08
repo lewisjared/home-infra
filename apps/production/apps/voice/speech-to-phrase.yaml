@@ -48,7 +48,7 @@ spec:
               HOME: /tmp
             envFrom:
               - secretRef:
-                  name: voice-secret
+                  name: voice-runtime
             probes:
               liveness: &probes
                 enabled: true

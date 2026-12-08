@@ -46,7 +46,7 @@ spec:
               CAREERS_VIC_MODEL: haiku
             envFrom:
               - secretRef:
-                  name: careers-vic-secret
+                  name: careers-vic-runtime
             probes:
               liveness: &probes
                 enabled: true
