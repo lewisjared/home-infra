@@ -186,13 +186,13 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 # shellcheck disable=SC2154 # ask and ask_secret assign through printf -v
 
-TOTAL_STAGES=12
+TOTAL_STAGES=13
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hermes-split-wizard"
 ENV_FILE="${HERMES_WIZARD_ENV:-$STATE_DIR/ids.env}" # non-secret IDs and paths only
 DONE_FILE="$STATE_DIR/done"
-mkdir -p "$STATE_DIR"
+mkdir -p "$STATE_DIR" "$(dirname "$ENV_FILE")"
 chmod 700 "$STATE_DIR"
 touch "$DONE_FILE"
 
@@ -223,17 +223,26 @@ gate() {
     return
   fi
   printf '  %sEnter to run this stage, s to skip it:%s ' "$DIM" "$RESET"
-  read -r reply || true
+  read -r reply || { printf '\n'; warn "input closed, stopping"; exit 1; }
   if [[ "$reply" =~ ^[Ss] ]]; then
     SKIPPED+=("stage $1 skipped")
     return 1
   fi
 }
 
+# unmark ID: a rerun that fails part way must not stay recorded as done.
+unmark() {
+  local tmp
+  tmp=$(mktemp)
+  grep -vx "$1" "$DONE_FILE" > "$tmp" || true
+  mv "$tmp" "$DONE_FILE"
+}
+
 # run "Name" ID FUNCTION: one stage with skip and resume.
 run() {
   stage "$1"
   if gate "$2"; then
+    unmark "$2"
     if "$3"; then
       grep -qx "$2" "$DONE_FILE" || echo "$2" >> "$DONE_FILE"
       printf '  %s✓ stage done%s\n' "$GREEN" "$RESET"
@@ -277,9 +286,9 @@ bws_put() {
   local id
   id=$(bwsa secret list "$3" | jq -r --arg k "$1" '.[] | select(.key == $k) | .id' | head -n1) || return 1
   if [[ -n "$id" ]]; then
-    bwsa secret edit "$id" --value "$2" >/dev/null
+    bwsa secret edit "$id" --value="$2" >/dev/null
   else
-    bwsa secret create "$1" "$2" "$3" >/dev/null
+    bwsa secret create -- "$1" "$2" "$3" >/dev/null
   fi
 }
 
@@ -304,20 +313,24 @@ bws_get() {
 # can_read TOKEN PROJECT_ID
 can_read() { BWS_ACCESS_TOKEN="$1" bws secret list "$2" >/dev/null 2>&1; }
 
-# http_get URL HEADER [insecure]: GET with the secret kept off the process list.
-http_get() {
-  {
-    printf 'url = "%s"\n' "$1"
-    [[ -z "${2:-}" ]] || printf 'header = "%s"\n' "$2"
-    [[ -z "${3:-}" ]] || printf 'insecure\n'
-  } | curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -K -
+# curl_cfg URL HEADER [insecure]: a curl config, so the secret stays off the process list.
+curl_cfg() {
+  printf 'url = "%s"\n' "$1"
+  [[ -z "${2:-}" ]] || printf 'header = "%s"\n' "$2"
+  [[ -z "${3:-}" ]] || printf 'insecure\n'
 }
+
+# http_get URL HEADER [insecure] prints the status code.
+http_get() { curl_cfg "$@" | curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -K -; }
+
+# http_body URL HEADER [insecure] prints the body and fails on an HTTP error.
+http_body() { curl_cfg "$@" | curl -sS --fail --max-time 10 -K -; }
 
 owner_ssh() { ssh -o StrictHostKeyChecking=accept-new "$@"; }
 
 valid_token() { [[ "$1" =~ ^[A-Za-z0-9._:=+/-]+$ ]]; }
 
-# ── stage 1: Bitwarden project and machine accounts ───────────────────────
+# ── stage 1: Bitwarden machine accounts ───────────────────────
 
 s_projects() {
   need bws jq || return 1
@@ -339,7 +352,7 @@ s_projects() {
   id=$(jq -r '.[] | select(.name == "hermes-build") | .id' <<< "$projects" | head -n1)
   [[ -n "$id" ]] || { warn "project hermes-build not visible to the provisioner"; return 1; }
   write_env PROJECT_BUILD "$id"
-  say "hermes-build is $id. Put it in place of REPLACE_WITH_HERMES_BUILD_PROJECT_UUID in PR #456."
+  say "hermes-build is $id."
   load_ids
   can_read "$PROVISIONER_TOKEN" "$PROJECT_OPS" || { warn "provisioner cannot read the hermes-ops project"; return 1; }
   can_read "$PROVISIONER_TOKEN" "$PROJECT_CLUSTER" || { warn "provisioner cannot read the cluster project"; return 1; }
@@ -364,8 +377,8 @@ s_copy() {
   secrets=$(bwsa secret list "$PROJECT_OPS") || return 1
   n=$(jq length <<< "$secrets")
   say "Hindsight, Exa and model keys are copied from hermes-ops into hermes-build. hermes-ops keeps its copy."
-  printf '  Extra names to copy, space separated (Enter for none): '
-  read -r EXTRA_SHARED || true
+  ask EXTRA_SHARED "Extra names to copy, space separated (- for none):"
+  [[ "$EXTRA_SHARED" != - ]] || EXTRA_SHARED=""
   write_env EXTRA_SHARED "$EXTRA_SHARED"
   for ((i = 0; i < n; i++)); do
     key=$(jq -r ".[$i].key" <<< "$secrets")
@@ -376,10 +389,11 @@ s_copy() {
   for ((i = 0; i < n; i++)); do
     key=$(jq -r ".[$i].key" <<< "$secrets")
     is_shared "$key" || continue
-    existing=$(bws_get "$key" "$PROJECT_BUILD")
+    existing=$(bws_get "$key" "$PROJECT_BUILD") || { warn "cannot list hermes-build, $key not copied"; failed=1; continue; }
     if [[ -n "$existing" ]]; then
       printf '  %s•%s %s is already in hermes-build\n' "$BLUE" "$RESET" "$key"
-    elif bwsa secret create "$key" "$(jq -r ".[$i].value" <<< "$secrets")" "$PROJECT_BUILD" --note "$(jq -r ".[$i].note // \"\"" <<< "$secrets")" >/dev/null; then
+    elif bwsa secret create --note "$(jq -r ".[$i].note // \"\"" <<< "$secrets")" -- \
+      "$key" "$(jq -r ".[$i].value" <<< "$secrets")" "$PROJECT_BUILD" >/dev/null; then
       printf '  %s✓ copied%s %s\n' "$GREEN" "$RESET" "$key"
     else
       warn "failed to copy $key"
@@ -406,7 +420,12 @@ bootstrap_secret() {
 }
 
 s_tokens() {
-  need bws kubectl || return 1
+  need bws jq kubectl || return 1
+  local names
+  names=$(printf '%s\n' "$MISO_AUTH_SECRET" "$BUILD_AUTH_SECRET" "$CLUSTER_AUTH_SECRET" | sort -u | wc -l)
+  (( names == 3 )) || { warn "the three bootstrap Secret names must differ"; return 1; }
+  kubectl --context "$KUBE_CONTEXT" get namespace external-secrets >/dev/null 2>&1 ||
+    { warn "namespace external-secrets not found in $KUBE_CONTEXT: merge the ESO PR first"; return 1; }
   need_admin || return 1
   load_ids
   [[ -n "$PROJECT_BUILD" ]] || { warn "hermes-build is unknown, run stage 1 first"; return 1; }
@@ -430,16 +449,14 @@ s_tokens() {
   ! can_read "$CLUSTER_TOKEN" "$PROJECT_BUILD" || { warn "cluster-eso token can read hermes-build, so tighten its grants"; return 1; }
   say "Each token reaches exactly its projects."
 
-  store BWS_ACCESS_TOKEN "$MISO_TOKEN" "$PROJECT_OPS" || return 1
-  store BWS_ACCESS_TOKEN "$BUILD_TOKEN" "$PROJECT_BUILD" || return 1
-
   say "Bootstrap Secrets go into the external-secrets namespace of context $KUBE_CONTEXT, out of band and never into git:"
   say "  $MISO_AUTH_SECRET     for the ClusterSecretStore hermes-ops"
   say "  $BUILD_AUTH_SECRET   for the ClusterSecretStore hermes-build"
   say "  $CLUSTER_AUTH_SECRET        for the ClusterSecretStore cluster"
-  kubectl --context "$KUBE_CONTEXT" get namespace external-secrets >/dev/null 2>&1 ||
-    { warn "namespace external-secrets not found in $KUBE_CONTEXT: merge the ESO PR first"; return 1; }
-  confirm "Create or replace all three Secrets in $KUBE_CONTEXT?" || return 1
+  say "Each gateway token is also stored as BWS_ACCESS_TOKEN in its own project."
+  confirm "Store both gateway tokens and create or replace all three Secrets in $KUBE_CONTEXT?" || return 1
+  store BWS_ACCESS_TOKEN "$MISO_TOKEN" "$PROJECT_OPS" || return 1
+  store BWS_ACCESS_TOKEN "$BUILD_TOKEN" "$PROJECT_BUILD" || return 1
   bootstrap_secret "$MISO_AUTH_SECRET" "$MISO_TOKEN" || return 1
   bootstrap_secret "$BUILD_AUTH_SECRET" "$BUILD_TOKEN" || return 1
   bootstrap_secret "$CLUSTER_AUTH_SECRET" "$CLUSTER_TOKEN" || return 1
@@ -463,7 +480,7 @@ s_github_app() {
   need bws jq curl openssl || return 1
   need_admin || return 1
   load_ids
-  local name="${GH_APP_NAME:-lewisjared-hermes-agents}" jwt code
+  local name="${GH_APP_NAME:-lewisjared-hermes-agents}" jwt install itoken
   say "The agents push and merge as a GitHub App, not as you. Miso and Build each get a copy in their own project."
   open_url "https://github.com/settings/apps/new?name=$name&url=https://github.com/$REPO&public=false&webhook_active=false&metadata=read&contents=write&pull_requests=write&actions=write&issues=write"
   step "The form is prefilled: contents, pull requests, actions and issues read/write, no webhook."
@@ -477,9 +494,17 @@ s_github_app() {
   GITHUB_APP_PEM="${GITHUB_APP_PEM/#\~/$HOME}"
   [[ -f "$GITHUB_APP_PEM" ]] || { warn "no file at that path"; return 1; }
   jwt=$(app_jwt "$GITHUB_APP_ID" "$GITHUB_APP_PEM") || { warn "the key does not parse"; return 1; }
-  code=$(http_get "https://api.github.com/app/installations/$GITHUB_APP_INSTALLATION_ID" "Authorization: Bearer $jwt") || true
-  [[ "$code" == 200 ]] || { warn "GitHub answered $code: App ID, key or installation ID is wrong"; return 1; }
-  say "GitHub accepts the key and the installation."
+  install=$(http_body "https://api.github.com/app/installations/$GITHUB_APP_INSTALLATION_ID" "Authorization: Bearer $jwt") ||
+    { warn "GitHub refused: App ID, key or installation ID is wrong"; return 1; }
+  if [[ "$(jq -r '.repository_selection' <<< "$install")" != all ]]; then
+    itoken=$(printf 'url = "https://api.github.com/app/installations/%s/access_tokens"\nheader = "Authorization: Bearer %s"\nrequest = "POST"\n' \
+      "$GITHUB_APP_INSTALLATION_ID" "$jwt" | curl -sS --fail --max-time 10 -K - | jq -r '.token // empty') ||
+      { warn "could not mint an installation token"; return 1; }
+    http_body "https://api.github.com/installation/repositories?per_page=100" "Authorization: Bearer $itoken" |
+      jq -e --arg r "$REPO" '.repositories[] | select(.full_name == $r)' >/dev/null ||
+      { warn "the installation does not include $REPO"; return 1; }
+  fi
+  say "GitHub accepts the key, and the installation covers $REPO."
   write_env GITHUB_APP_ID "$GITHUB_APP_ID"
   write_env GITHUB_APP_INSTALLATION_ID "$GITHUB_APP_INSTALLATION_ID"
   [[ -n "$PROJECT_BUILD" ]] || { warn "hermes-build is unknown, run stage 1 first"; return 1; }
@@ -487,23 +512,29 @@ s_github_app() {
   store_both GITHUB_APP_INSTALLATION_ID "$GITHUB_APP_INSTALLATION_ID" || return 1
   store_both GITHUB_APP_PRIVATE_KEY "$(cat "$GITHUB_APP_PEM")" || return 1
   if confirm "Delete the local .pem now that Bitwarden holds it?"; then rm -f "$GITHUB_APP_PEM"; fi
-  rotate_github_token
 }
 
-# Miso's GITHUB_TOKEN leaked partly into a transcript, so it is replaced here.
-rotate_github_token() {
+# ── stage 5: rotate Miso's GitHub token ───────────────────────────────────
+
+# Part of Miso's GITHUB_TOKEN leaked into a transcript. Skipping leaves the stage pending.
+s_github_token() {
+  need bws jq curl || return 1
+  need_admin || return 1
+  load_ids
   local code
-  say "Rotate Miso's current GITHUB_TOKEN, because part of it leaked into a transcript."
   open_url "https://github.com/settings/tokens"
-  step "Find the token Miso uses, then Regenerate token (or delete it and create a new one with the same scopes)."
-  ask_secret GITHUB_NEW_TOKEN "Paste the new token (Enter to skip):"
-  [[ -n "$GITHUB_NEW_TOKEN" ]] || { SKIPPED+=("rotate Miso's GITHUB_TOKEN"); return 0; }
+  step "Create a new token with the same scopes as the one Miso uses. Keep the old one for now."
+  ask_secret GITHUB_NEW_TOKEN "Paste the new token (Enter to leave this pending):"
+  [[ -n "$GITHUB_NEW_TOKEN" ]] || return 1
   code=$(http_get "https://api.github.com/user" "Authorization: Bearer $GITHUB_NEW_TOKEN") || true
   [[ "$code" == 200 ]] || { warn "GitHub answered $code for the new token"; return 1; }
-  store GITHUB_TOKEN "$GITHUB_NEW_TOKEN" "$PROJECT_OPS"
+  store GITHUB_TOKEN "$GITHUB_NEW_TOKEN" "$PROJECT_OPS" || return 1
+  step "Restart Miso (kubectl -n hermes rollout restart deploy/hermes) and check it reaches GitHub."
+  step "Then delete the old token on GitHub."
+  confirm "Old token deleted?" || { SKIPPED+=("delete Miso's old GitHub token"); return 1; }
 }
 
-# ── stage 5: branch ruleset ───────────────────────────────────────────────
+# ── stage 6: branch ruleset ───────────────────────────────────────────────
 
 s_ruleset() {
   need gh jq || return 1
@@ -524,7 +555,9 @@ s_ruleset() {
         required_review_thread_resolution: false}},
       {type: "required_status_checks", parameters: {
         strict_required_status_checks_policy: false,
-        required_status_checks: [{context: "validate"}, {context: "YAML Lint"}, {context: "Markdown Lint"}, {context: "Ansible Lint"}]}}
+        required_status_checks: [{context: "validate"}, {context: "YAML Lint"}, {context: "Markdown Lint"}, {context: "Ansible Lint"}]}},
+      {type: "deletion"},
+      {type: "non_fast_forward"}
     ]}')
   existing=$(gh api "repos/$REPO/rulesets" --jq '.[] | select(.name == "main-code-owner-review") | .id' | head -n1) || return 1
   say "Ruleset to apply to $REPO (repo admins may bypass through a PR, so your own PRs can merge):"
@@ -540,7 +573,7 @@ s_ruleset() {
   gh api "repos/$REPO/rulesets" --jq '.[] | select(.name == "main-code-owner-review") | "  ✓ active: \(.name) (\(.enforcement))"'
 }
 
-# ── stage 6: Build's Telegram bot ─────────────────────────────────────────
+# ── stage 7: Build's Telegram bot ─────────────────────────────────────────
 
 s_telegram() {
   need bws jq curl || return 1
@@ -563,18 +596,18 @@ s_telegram() {
   fi
 }
 
-# ── stage 7: Miso's SSH key ───────────────────────────────────────────────
+# ── stage 8: Miso's SSH key ───────────────────────────────────────────────
 
 ssh_probe() {
   ssh -i "$1" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 \
-    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "root@$2" true 2>/dev/null
+    -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR "root@$2" true 2>/dev/null
 }
 
 s_ssh() {
   need bws jq ssh ssh-keygen || return 1
   need_admin || return 1
   load_ids
-  local dir key pub entry name ip existing
+  local dir key pub entry name ip existing pending=()
   dir=$(mktemp -d)
   key="$dir/miso_ed25519"
   pub="$key.pub"
@@ -603,12 +636,12 @@ s_ssh() {
       printf '  %s✓%s %s (%s) already accepts the key\n' "$GREEN" "$RESET" "$name" "$ip"
       continue
     fi
-    confirm "Run: ssh-copy-id -i <miso.pub> root@$ip ($name)?" || continue
-    ssh-copy-id -o StrictHostKeyChecking=accept-new -i "$pub" "root@$ip" || { warn "ssh-copy-id failed for $name"; continue; }
-    if ssh_probe "$key" "$ip"; then
+    if confirm "Run: ssh-copy-id -i <miso.pub> root@$ip ($name)?" &&
+      ssh-copy-id -o StrictHostKeyChecking=accept-new -i "$pub" "root@$ip" && ssh_probe "$key" "$ip"; then
       printf '  %s✓%s %s accepts the key\n' "$GREEN" "$RESET" "$name"
     else
-      warn "$name still refuses the key"
+      warn "$name does not accept the key yet"
+      pending+=("$name")
     fi
   done
 
@@ -621,14 +654,16 @@ s_ssh() {
     say "mole accepts the key."
   else
     warn "TrueNAS on mole refuses the key as root (a dedicated user is not probed)"
+    pending+=(mole)
   fi
   rm -rf "$dir"
+  (( ${#pending[@]} == 0 )) || { warn "still pending: ${pending[*]}"; return 1; }
 }
 
-# ── stage 8: TrueNAS API key ──────────────────────────────────────────────
+# ── stage 9: TrueNAS API key ──────────────────────────────────────────────
 
 s_truenas() {
-  need bws curl || return 1
+  need bws jq curl || return 1
   need_admin || return 1
   load_ids
   local code
@@ -641,47 +676,51 @@ s_truenas() {
   ask_secret TRUENAS_KEY "Paste the API key:"
   [[ -n "$TRUENAS_KEY" ]] || return 1
   code=$(http_get "https://$TRUENAS_HOST/api/v2.0/system/version" "Authorization: Bearer $TRUENAS_KEY" insecure) || true
-  if [[ "$code" == 200 ]]; then say "TrueNAS accepts the key."; else warn "REST answered $code: could not verify, check the key by hand"; fi
+  [[ "$code" == 200 ]] || { warn "TrueNAS answered $code, so the stored key is unchanged"; return 1; }
+  say "TrueNAS accepts the key."
   store TRUENAS_API_KEY "$TRUENAS_KEY" "$PROJECT_OPS"
 }
 
-# ── stage 9: Proxmox miso@pve token ───────────────────────────────────────
+# ── stage 10: Proxmox miso@pve token ───────────────────────────────────────
 
 s_proxmox() {
   need bws jq curl ssh || return 1
   need_admin || return 1
   load_ids
-  local node=10.10.10.10 tokens out secret code
+  local node=10.10.10.10 tokens out secret code old id
+  id="hermes-$(date +%Y%m%d%H%M)"
   say "Endpoint is https://$node:8006 (tf/variables.tf). The commands below run as root on $node:"
   say "  pveum user add miso@pve --comment 'Hermes Miso'"
   say "  pveum aclmod / -user miso@pve -role PVEVMAdmin"
-  say "  pveum user token add miso@pve hermes --privsep 0 --output-format json"
+  say "  pveum user token add miso@pve $id --privsep 0 --output-format json"
+  note "Older hermes tokens are removed only after the new one is stored."
   confirm "Run them over ssh?" || return 1
   if ! owner_ssh "root@$node" "pveum user list --output-format json" | jq -e '.[] | select(.userid == "miso@pve")' >/dev/null; then
     owner_ssh "root@$node" "pveum user add miso@pve --comment 'Hermes Miso'" || return 1
   fi
   owner_ssh "root@$node" "pveum aclmod / -user miso@pve -role PVEVMAdmin" || return 1
   tokens=$(owner_ssh "root@$node" "pveum user token list miso@pve --output-format json") || return 1
-  if jq -e '.[] | select(.tokenid == "hermes")' <<< "$tokens" >/dev/null; then
-    confirm "Token miso@pve!hermes exists and its value cannot be read back. Rotate it?" || return 1
-    owner_ssh "root@$node" "pveum user token remove miso@pve hermes" || return 1
-  fi
-  out=$(owner_ssh "root@$node" "pveum user token add miso@pve hermes --privsep 0 --output-format json") || return 1
+  out=$(owner_ssh "root@$node" "pveum user token add miso@pve $id --privsep 0 --output-format json") || return 1
   secret=$(jq -r '.value' <<< "$out")
   [[ -n "$secret" && "$secret" != null ]] || { warn "no token value returned"; return 1; }
-  code=$(http_get "https://$node:8006/api2/json/version" "Authorization: PVEAPIToken=miso@pve!hermes=$secret" insecure) || true
+  code=$(http_get "https://$node:8006/api2/json/version" "Authorization: PVEAPIToken=miso@pve!$id=$secret" insecure) || true
   [[ "$code" == 200 ]] || { warn "Proxmox answered $code for the new token"; return 1; }
   say "Proxmox accepts the token."
-  store PROXMOX_API_TOKEN "miso@pve!hermes=$secret" "$PROJECT_OPS"
+  store PROXMOX_API_TOKEN "miso@pve!$id=$secret" "$PROJECT_OPS" || return 1
+  for old in $(jq -r '.[].tokenid | select(startswith("hermes"))' <<< "$tokens"); do
+    step "Restart Miso (kubectl -n hermes rollout restart deploy/hermes) before removing the old token."
+    confirm "Remove the old token miso@pve!$old?" || { SKIPPED+=("remove Proxmox token miso@pve!$old"); continue; }
+    owner_ssh "root@$node" "pveum user token remove miso@pve $old" || return 1
+  done
 }
 
-# ── stage 10: Technitium token ────────────────────────────────────────────
+# ── stage 11: Technitium token ────────────────────────────────────────────
 
 s_technitium() {
-  need bws curl || return 1
+  need bws jq curl || return 1
   need_admin || return 1
   load_ids
-  local code
+  local reply
   ask TECHNITIUM_URL "Technitium URL on the primary:"
   [[ -n "$TECHNITIUM_URL" ]] || TECHNITIUM_URL="https://10.10.20.71:53443"
   write_env TECHNITIUM_URL "$TECHNITIUM_URL"
@@ -691,20 +730,20 @@ s_technitium() {
   note "Technitium's UI wording may differ by version. The token must be a non-expiring API token."
   ask_secret TECHNITIUM_TOKEN "Paste the token:"
   [[ -n "$TECHNITIUM_TOKEN" ]] || return 1
-  code=$(http_get "$TECHNITIUM_URL/api/zones/list?token=$TECHNITIUM_TOKEN" "" insecure) || true
-  [[ "$code" == 200 ]] || { warn "Technitium answered $code"; return 1; }
+  reply=$(http_body "$TECHNITIUM_URL/api/zones/list?token=$TECHNITIUM_TOKEN" "" insecure) || { warn "Technitium unreachable"; return 1; }
+  jq -e '.status == "ok"' <<< "$reply" >/dev/null 2>&1 || { warn "Technitium rejected the token"; return 1; }
   say "Technitium accepts the token."
   store TECHNITIUM_API_TOKEN "$TECHNITIUM_TOKEN" "$PROJECT_OPS" || return 1
   store TECHNITIUM_URL "$TECHNITIUM_URL" "$PROJECT_OPS"
 }
 
-# ── stage 11: Talos os:admin config ───────────────────────────────────────
+# ── stage 12: Talos os:admin config ───────────────────────────────────────
 
 s_talos() {
-  need bws talosctl || return 1
+  need bws jq talosctl || return 1
   need_admin || return 1
   load_ids
-  local node=10.10.20.11 src dir
+  local node="${TALOS_NODE:-10.10.20.51}" src dir
   [[ -f tf/output/talosconfig ]] && src="$ROOT/tf/output/talosconfig" || src="$HOME/.talos/config"
   say "tf writes the admin talosconfig to tf/output/talosconfig (modules/talos-cluster/bootstrap.tf)."
   say "talosctl config new asks a control plane for a fresh client cert limited to os:admin."
@@ -724,11 +763,11 @@ s_talos() {
   return "$rc"
 }
 
-# ── stage 12: clean-up ────────────────────────────────────────────────────
+# ── stage 13: clean-up ────────────────────────────────────────────────────
 
 s_cleanup() {
   say "Left for you to do:"
-  step "Merge feat/eso-cluster-wide so the three stores pick up the bootstrap Secrets."
+  step "Check the three ClusterSecretStores report Ready: kubectl get clustersecretstores."
   step "Revoke Miso's old access token in Bitwarden, once Miso runs on the hermes-miso token."
   step "Delete the hermes-provisioner machine account, or at least its access token."
   step "Append the Miso public key to technitium_ssh_public_keys in tf/technitium.tf."
@@ -740,10 +779,11 @@ s_cleanup() {
 load_ids
 banner "Hermes split: owner setup"
 
-run "Bitwarden: hermes-build project and machine accounts" projects s_projects
+run "Bitwarden: machine accounts" projects s_projects
 run "Bitwarden: seed hermes-build" copy s_copy
-run "Gateway tokens and ESO bootstrap Secrets" tokens s_tokens
+run "Gateway tokens and ESO bootstrap Secrets" "tokens-$KUBE_CONTEXT" s_tokens
 run "GitHub App for the agents" github_app s_github_app
+run "GitHub: rotate Miso's token" github_token s_github_token
 run "GitHub: branch ruleset" ruleset s_ruleset
 run "Telegram: Build bot" telegram s_telegram
 run "Miso SSH key" ssh s_ssh
