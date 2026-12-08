@@ -5,7 +5,7 @@ namespace: immich
 resources:
   - namespace.yaml
   - immich-db-credentials.sops.yaml
-  - immich-config.sops.yaml
+  - externalsecret.yaml
   - library-pv.yaml
   - helmrelease.yaml
   - httproute.yaml

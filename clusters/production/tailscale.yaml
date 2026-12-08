@@ -14,6 +14,7 @@ spec:
     name: flux-system
   dependsOn:
     - name: tailscale-guardrails
+    - name: external-secrets-stores
   decryption:
     provider: sops
     secretRef:
@@ -43,7 +44,7 @@ spec:
   postBuild:
     substituteFrom:
       - kind: Secret
-        name: hermes-tailnet-target
+        name: hermes-tailnet-target-runtime
         optional: false
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
