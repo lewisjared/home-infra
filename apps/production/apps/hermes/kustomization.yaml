@@ -16,5 +16,14 @@ configMapGenerator:
   - name: hermes-syncthing
     files:
       - start.sh=syncthing-start.sh
+  - name: hermes-skill-home-access
+    files:
+      - SKILL.md=../../../../hermes/skills/home-access/SKILL.md
+  - name: hermes-skill-merge-policy
+    files:
+      - SKILL.md=../../../../hermes/skills/merge-policy/SKILL.md
+  - name: hermes-skill-kanban-relay
+    files:
+      - SKILL.md=../../../../hermes/skills/kanban-relay/SKILL.md
 generatorOptions:
   disableNameSuffixHash: true
