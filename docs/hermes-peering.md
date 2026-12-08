@@ -1,6 +1,8 @@
 # Hermes peering
 
-The cluster Hermes gateway and Hermes on other machines (Hermes Desktop on the Mac, other nodes)
+The cluster runs two Hermes gateways:
+Miso (namespace `hermes`, operations) and Build (namespace `hermes-build`).
+They and Hermes on other machines (Hermes Desktop on the Mac, other nodes)
 talk to each other with stock `hermes peer`.
 A peer is another gateway's `api_server`, reached with that gateway's `API_SERVER_KEY` as a bearer token.
 Once a peer is registered, Bot Mode teaches each canonical Bot Chat the peer roster,
@@ -13,6 +15,8 @@ Work crosses boards through a peer turn, for example a card whose worker runs `h
 
 ## Topology
 
+- Build to Miso stays inside the cluster, at `http://hermes.hermes.svc.cluster.local:8642`.
+  Build's egress policy denies the private gateway address, so it cannot use the HTTPRoute.
 - Node to cluster goes over the Tailscale subnet route to Traefik,
   then the `hermes-api` HTTPRoute to port 8642.
   The peer URL is `https://hermes-api.home.lewelly.com`.
@@ -53,11 +57,13 @@ It has no Authelia in front, because the API checks its own bearer key.
    Tailscale grants are additive, so check existing broad grants.
    The node also needs access to the `10.10.0.0/16` subnet route to reach Traefik.
 
-4. Add the node's bare MagicDNS name to the SOPS Secret `flux-system/hermes-tailnet-target`
-   as `HERMES_<NODE>_TAILNET_FQDN`:
+4. Store the node's bare MagicDNS name in the `cluster` Bitwarden project as `HERMES_<NODE>_TAILNET_FQDN`,
+   and add a matching entry to `apps/production/networking/tailscale-operator/externalsecret.yaml`.
+   External Secrets syncs it into `flux-system/hermes-tailnet-target-runtime`,
+   which `hermes-tailnet-egress` substitutes from.
 
    ```sh
-   sops apps/production/networking/tailscale-operator/hermes-tailnet-target.sops.yaml
+   bws secret create HERMES_<NODE>_TAILNET_FQDN <name>.<tailnet>.ts.net <cluster project id>
    ```
 
    Keep the real name out of plain text in this public repository.
@@ -102,7 +108,8 @@ Expect that for a laptop that is asleep.
 
 The operator OAuth client is tagged `tag:k8s-operator` and owns `tag:k8s-hermes-egress`.
 It needs write access for **Services**, **Devices Core** and **Auth Keys**.
-The SOPS Secret `tailscale/operator-oauth` holds `client_id` and `client_secret`.
+The SOPS Secret `tailscale/operator-oauth` holds `client_id` and `client_secret`,
+until wave 5 of [secrets-migration.md](secrets-migration.md) moves it to Bitwarden.
 Rotate both together.
 
 Admission guardrails reject Tailscale Ingress and limit writes in the `tailscale` namespace
