@@ -31,6 +31,8 @@ Two ExternalSecrets in `external-secrets.yaml` create the Secrets, through Bitwa
 - `volsync-secret` holds the shared kopia `KOPIA_REPOSITORY` and `KOPIA_PASSWORD`, from the `cluster-data` ClusterSecretStore.
 
 Both stores come from the cluster-wide ESO change.
+Create the kopia items in `cluster-data` with the current values.
+The password is the shared repository's encryption key, so it is rotated once with the repository in the platform wave.
 Every other credential is read from Bitwarden by the gateway itself.
 The pod waits for `hermes-build-secret` to sync.
 
