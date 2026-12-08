@@ -64,18 +64,16 @@ spec:
               # dependencies. Keep reusable CLIs on PATH instead.
               PYTHONPATH: ""
               PYTHONNOUSERSITE: "1"
-              PATH: /opt/data/bin:/opt/data/home/.local/bin:/opt/hermes/bin:/opt/hermes/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PATH: /opt/buildkit/bin:/opt/data/bin:/opt/data/home/.local/bin:/opt/hermes/bin:/opt/hermes/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
               # Needed for the in-cluster Hindsight and Miso peer URLs.
               # The egress NetworkPolicy is the boundary: it denies every other private range.
               HERMES_ALLOW_PRIVATE_URLS: "true"
               # Peer API for `hermes peer` (docs/hermes-peering.md). API_SERVER_KEY lives in /opt/data/.env.
               API_SERVER_HOST: 0.0.0.0
               API_SERVER_PORT: "8642"
-              # Docker daemon is provided by the dind sidecar below. The socket
-              # is shared via an emptyDir mounted at /var/run. Keep Docker CLI
-              # config on the persistent data PVC so Compose plugins survive
-              # image rollouts.
-              DOCKER_HOST: unix:///var/run/docker.sock
+              # Image builds go to the rootless BuildKit sidecar over a shared unix socket.
+              # There is no Docker daemon, so `docker run` and compose do not work.
+              BUILDKIT_HOST: unix:///run/buildkit/buildkitd.sock
               DOCKER_CONFIG: /opt/data/home/.docker
             # s6 drops privileges to uid 10000 (not an escalation), so blocking
             # new privileges is safe and mirrors the docs' `no-new-privileges`.
@@ -102,25 +100,29 @@ spec:
                 cpu: "2"
                 memory: 8Gi
 
-          # Docker-in-Docker sidecar for image builds and test runs.
-          # It exposes only /var/run and /var/lib/docker, not Hermes' data PVC.
-          dind:
+          # Rootless BuildKit for image builds. Not privileged, runs as uid 1000 and builds in a user namespace.
+          # Seccomp must be Unconfined because the RuntimeDefault profile (kubelet seccompDefault) blocks
+          # the namespace and mount calls rootless needs. This is why the namespace cannot enforce baseline.
+          # The Talos kernel is expected to support native overlayfs in a user namespace, so no /dev/fuse.
+          buildkitd:
             image:
-              repository: docker
-              tag: 29-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
+              repository: docker.io/moby/buildkit
+              tag: v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
             args:
-              - dockerd
-              - --host=unix:///var/run/docker.sock
-              - --group=10000
+              - --oci-worker-no-process-sandbox
+              - --addr=unix:///run/buildkit/buildkitd.sock
             securityContext:
-              privileged: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              seccompProfile:
+                type: Unconfined
             probes:
               startup:
                 enabled: true
                 custom: true
                 spec:
                   exec:
-                    command: ["docker", "info"]
+                    command: ["buildctl", "--addr", "unix:///run/buildkit/buildkitd.sock", "debug", "workers"]
                   periodSeconds: 5
                   failureThreshold: 24
             resources:
@@ -130,6 +132,18 @@ spec:
               limits:
                 cpu: "8"
                 memory: 16Gi
+
+        initContainers:
+          # Gives main the buildctl client, which the gateway image does not ship.
+          buildctl:
+            image:
+              repository: docker.io/moby/buildkit
+              tag: v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
+            command: ["cp", "/usr/bin/buildctl", "/out/buildctl"]
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
 
     service:
       main:
@@ -178,19 +192,29 @@ spec:
           main:
             main:
               - path: /dev/shm
-      docker-sock:
+      # The socket group is the pod fsGroup (10000), so main can connect.
+      buildkit-sock:
         type: emptyDir
         advancedMounts:
           main:
             main:
-              - path: /var/run
-            dind:
-              - path: /var/run
-      docker-graph:
+              - path: /run/buildkit
+            buildkitd:
+              - path: /run/buildkit
+      buildkit-bin:
         type: emptyDir
-        # Evicts the pod before an image cache can fill the node disk.
+        advancedMounts:
+          main:
+            main:
+              - path: /opt/buildkit/bin
+                readOnly: true
+            buildctl:
+              - path: /out
+      buildkit-state:
+        type: emptyDir
+        # Evicts the pod before the layer cache can fill the node disk.
         sizeLimit: 60Gi
         advancedMounts:
           main:
-            dind:
-              - path: /var/lib/docker
+            buildkitd:
+              - path: /home/user/.local/share/buildkit
