@@ -45,7 +45,7 @@ spec:
               UPDATER_PERIOD: 24h
             envFrom:
               - secretRef:
-                  name: qbittorrent-secret
+                  name: qbittorrent-runtime
             probes:
               liveness:
                 enabled: true
