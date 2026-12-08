@@ -24,10 +24,15 @@ See [docs/hermes-peering.md](../../../../docs/hermes-peering.md).
 
 ## Secrets
 
-`BWS_ACCESS_TOKEN` for the `hermes-build` machine account lives in `hermes-build-secret`.
-Every other credential comes from Bitwarden Secrets Manager.
-VolSync (kopia) credentials live in `volsync-secret`.
-Both files come from the split wizard and are added to `kustomization.yaml` when they exist.
+Nothing secret is in git.
+Two ExternalSecrets in `external-secrets.yaml` create the Secrets, through Bitwarden Secrets Manager:
+
+- `hermes-build-secret` holds `BWS_ACCESS_TOKEN` for the `hermes-build` machine account, from the `hermes-build` ClusterSecretStore.
+- `volsync-secret` holds the shared kopia `KOPIA_REPOSITORY` and `KOPIA_PASSWORD`, from the `cluster-data` ClusterSecretStore.
+
+Both stores come from the cluster-wide ESO change.
+Every other credential is read from Bitwarden by the gateway itself.
+The pod waits for `hermes-build-secret` to sync.
 
 ## Building images
 

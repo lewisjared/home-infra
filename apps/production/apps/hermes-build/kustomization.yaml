@@ -10,4 +10,4 @@ resources:
   - network-policy.yaml
   - kubeconfig.yaml
   - helmrelease.yaml
-  # TODO: add hermes-build-secret.sops.yaml and volsync-secret.yaml here once the wizard has produced them.
+  - external-secrets.yaml
