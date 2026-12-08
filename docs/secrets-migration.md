@@ -38,21 +38,21 @@ This inventory adds two, because two groups of secrets cross the proposed tiers:
   They are needed both in `database` and in the namespace of each consuming app.
   A dedicated store avoids giving the apps the Barman and monitoring credentials in `cluster-data`.
 
-| Store                        | Namespaces                                                                                                               | Holds                                                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `bitwarden-cluster-platform` | cert-manager, flux-system, external-dns, cloudflared, tailscale, rook-ceph, democratic-csi, seaweedfs, authelia          | DNS and ACME tokens, tunnels, storage backends, Authelia keys |
-| `bitwarden-cluster-data`     | database, monitoring, vela-s3                                                                                            | Barman and s3proxy credentials, alerting and Grafana secrets  |
-| `bitwarden-cluster-db-roles` | database, date-jar, hindsight, immich                                                                                    | Postgres role passwords                                       |
-| `bitwarden-cluster-backup`   | authelia, hermes, hermes-build, home-assistant, media, unifi                                                             | Kopia repository credentials                                  |
-| `bitwarden-cluster-apps`     | binderhub, careers-vic, date-jar, default, flux-system, github-runners, hindsight, homepage, immich, media, unifi, voice | Application and registry credentials                          |
-| `bitwarden-hermes-ops`       | hermes                                                                                                                   | Hermes runtime credentials                                    |
-| `bitwarden-hermes-build`     | hermes-build                                                                                                             | Hermes build credentials                                      |
+| Store              | Namespaces                                                                                                               | Holds                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `cluster-platform` | cert-manager, flux-system, external-dns, cloudflared, tailscale, rook-ceph, democratic-csi, seaweedfs, authelia          | DNS and ACME tokens, tunnels, storage backends, Authelia keys |
+| `cluster-data`     | database, monitoring, vela-s3                                                                                            | Barman and s3proxy credentials, alerting and Grafana secrets  |
+| `cluster-db-roles` | database, date-jar, hindsight, immich                                                                                    | Postgres role passwords                                       |
+| `cluster-backup`   | authelia, hermes, hermes-build, home-assistant, media, unifi                                                             | Kopia repository credentials                                  |
+| `cluster-apps`     | binderhub, careers-vic, date-jar, default, flux-system, github-runners, hindsight, homepage, immich, media, unifi, voice | Application and registry credentials                          |
+| `hermes-ops`       | hermes                                                                                                                   | Hermes runtime credentials                                    |
+| `hermes-build`     | hermes-build                                                                                                             | Hermes build credentials                                      |
 
 `flux-system` is in both `cluster-platform` and `cluster-apps`.
 Flux can already read everything in the cluster, so this widens nothing, and it keeps the vela and GitHub tokens out of the platform project.
 `default` is in `cluster-apps` only for the Docker Hub pull secret.
 
-Each store reads its machine account token from a bootstrap Secret `bitwarden-<tier>-auth` (key `token`) in `external-secrets`.
+Each store reads its machine account token from a bootstrap Secret `<tier>-auth` (key `token`) in `external-secrets`.
 These are created by hand and never committed (see `docs/EXTERNAL-SECRETS.md`).
 
 ## Waves
@@ -71,7 +71,7 @@ Low-risk apps go first and the platform goes last, so a mistake in the process c
 
 ## Conventions
 
-- Store names are `bitwarden-<tier>`, and each store reads its token from the Secret `bitwarden-<tier>-auth` in `external-secrets`, key `token`.
+- Store names are exactly the tier names, and each store reads its token from the Secret `<tier>-auth` in `external-secrets`, key `token`.
 - Name ExternalSecret manifests `*externalsecret*.yaml` and store manifests `*secretstore*.yaml`, so CODEOWNERS patterns match them.
   Each wave follows this.
 - The Bitwarden provider looks a secret up by name when `remoteRef.key` is not a UUID.
