@@ -316,7 +316,8 @@ bws_get() {
 }
 
 # can_read TOKEN PROJECT_ID
-can_read() { BWS_ACCESS_TOKEN="$1" bws secret list "$2" >/dev/null 2>&1; }
+# bws secret list succeeds with an empty list for a project the token cannot see, so check the project list.
+can_read() { BWS_ACCESS_TOKEN="$1" bws project list | jq -e --arg p "$2" 'any(.[]; .id == $p)' >/dev/null 2>&1; }
 
 # curl_cfg URL HEADER [insecure]: a curl config, so the secret stays off the process list.
 curl_cfg() {
