@@ -33,15 +33,15 @@ because an empty value would be reconciled by both controllers.
 `apps/production/security/external-secrets-stores/clustersecretstores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project.
 The `external-secrets-stores` Kustomization applies it after `external-secrets` is healthy, because the HelmRelease installs the CRD:
 
-| Store              | Bootstrap Secret in `external-secrets` |
-| ------------------ | -------------------------------------- |
-| `cluster-platform` | `cluster-platform-auth`                |
-| `cluster-data`     | `cluster-data-auth`                    |
-| `cluster-db-roles` | `cluster-db-roles-auth`                |
-| `cluster-backup`   | `cluster-backup-auth`                  |
-| `cluster-apps`     | `cluster-apps-auth`                    |
-| `hermes-ops`       | `hermes-ops-auth`                      |
-| `hermes-build`     | `hermes-build-auth`                    |
+| Store                        | Bootstrap Secret in `external-secrets` |
+| ---------------------------- | -------------------------------------- |
+| `bitwarden-cluster-platform` | `bitwarden-cluster-platform-auth`      |
+| `bitwarden-cluster-data`     | `bitwarden-cluster-data-auth`          |
+| `bitwarden-cluster-db-roles` | `bitwarden-cluster-db-roles-auth`      |
+| `bitwarden-cluster-backup`   | `bitwarden-cluster-backup-auth`        |
+| `bitwarden-cluster-apps`     | `bitwarden-cluster-apps-auth`          |
+| `bitwarden-hermes-ops`       | `bitwarden-hermes-ops-auth`            |
+| `bitwarden-hermes-build`     | `bitwarden-hermes-build-auth`          |
 
 Store names are `bitwarden-<tier>`.
 Each store reads its token from the Secret `bitwarden-<tier>-auth` in `external-secrets`, key `token`.
