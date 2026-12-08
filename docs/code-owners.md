@@ -22,6 +22,12 @@ The owner's own approval cannot count for a PR the owner opened, so an owner-aut
 
 ## Adding secrets
 
-SOPS file names are not uniform, so the patterns in `CODEOWNERS` match on `secret` and `token` in the name.
+SOPS is being retired in favour of External Secrets Operator.
+Name ExternalSecret manifests `*externalsecret*.yaml`.
+Name SecretStore and ClusterSecretStore manifests `*secretstore*.yaml`.
+Anything under `apps/production/security/external-secrets*/` is owned regardless of name.
+
+The SOPS patterns stay until the last secret has moved.
+SOPS file names are not uniform, so they match on `secret` and `token` in the name.
 Name new encrypted files `*.sops.yaml` or `*-secret.yaml`.
 Otherwise add the path to `CODEOWNERS` in the same PR.

@@ -11,6 +11,11 @@
 /apps/production/security/authelia/users-database.yaml @lewisjared
 /ansible/roles/technitium/files/kubeconfig @lewisjared
 
+# External Secrets Operator. Name manifests *externalsecret*.yaml and *secretstore*.yaml so these match.
+*externalsecret*.yaml @lewisjared
+*secretstore*.yaml @lewisjared
+/apps/production/security/external-secrets*/ @lewisjared
+
 # RBAC and admission control.
 rbac.yaml @lewisjared
 /apps/production/core/technitium-rbac/ @lewisjared
