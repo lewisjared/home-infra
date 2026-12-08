@@ -186,7 +186,7 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 # shellcheck disable=SC2154 # ask and ask_secret assign through printf -v
 
-TOTAL_STAGES=14
+TOTAL_STAGES=13
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hermes-split-wizard"
@@ -199,8 +199,11 @@ touch "$DONE_FILE"
 REPO="lewisjared/home-infra"
 BW_URL="${BW_URL:-https://vault.bitwarden.com}"
 OLD_PROJECT_DEFAULT="1b86225f-e147-4c16-9383-b47500348d9b"
-BUILD_SECRET="apps/production/apps/hermes-build/hermes-build-secret.sops.yaml"
-MISO_SECRET="apps/production/apps/hermes/hermes-secret.yaml"
+# Bootstrap Secrets for the ClusterSecretStores hermes-ops and hermes-build (feat/eso-cluster-wide).
+# The Secret names must match what those stores reference. Key is `token`, as in docs/EXTERNAL-SECRETS.md.
+MISO_AUTH_SECRET="${MISO_AUTH_SECRET:-hermes-ops-auth}"
+BUILD_AUTH_SECRET="${BUILD_AUTH_SECRET:-hermes-build-auth}"
+KUBE_CONTEXT="${KUBE_CONTEXT:-home-prod}"
 PVE_HOSTS="churro:10.10.10.10 mole-proxmox:10.10.10.11 taco:10.10.10.12 nacho:10.10.10.13 tamale:10.10.10.14"
 TECHNITIUM_HOSTS="technitium-1:10.10.20.71 technitium-2:10.10.20.72"
 SHARED_RE='^(HINDSIGHT_.*|EXA_.*|(OPENAI|ANTHROPIC|OPENROUTER|GEMINI|GOOGLE|MISTRAL|XAI|GROQ|DEEPSEEK|ZAI|KIMI|MINIMAX)_.*(KEY|TOKEN))$'
@@ -249,7 +252,7 @@ need() {
 
 load_ids() {
   local k v
-  for k in PROJECT_OLD PROJECT_OPS PROJECT_BUILD PROJECT_SHARED PROJECT_MAC EXTRA_SHARED; do
+  for k in PROJECT_OLD PROJECT_OPS PROJECT_BUILD PROJECT_SHARED PROJECT_MAC PROJECT_CLUSTER_PLATFORM PROJECT_CLUSTER_DATA PROJECT_CLUSTER_APPS EXTRA_SHARED; do
     v=$(_existing "$k" || true)
     printf -v "$k" '%s' "$v"
   done
@@ -311,11 +314,13 @@ s_projects() {
   open_url "$BW_URL/#/sm"
   step "Projects → New project, four times: hermes-ops, hermes-build, hermes-shared, hermes-mac."
   step "Machine accounts → New, named hermes-provisioner."
-  step "Its Projects tab: add the four new projects and the existing one, each as 'Can read, write'."
+  step "Projects → also check that cluster-platform, cluster-data and cluster-apps exist (the ESO PR uses them). Create any that are missing."
+  step "Its Projects tab: add the four new projects, the three cluster projects and the existing one, each as 'Can read, write'."
   step "Its Access tokens tab: create a token, copy it now (shown once)."
   pause "Done so far?"
   step "Machine accounts → New, three more, with these project grants:"
-  say "    hermes-miso:   hermes-ops (read, write), hermes-shared (read)"
+  say "    hermes-miso:   hermes-ops (read, write), hermes-shared (read),"
+  say "                   cluster-platform, cluster-data, cluster-apps (read, write: Miso creates and rotates app secrets)"
   say "    hermes-build:  hermes-build (read, write), hermes-shared (read)"
   say "    hermes-mac:    hermes-mac (read, write), hermes-shared (read)"
   note "Their tokens come in stage 3. hermes-mac's token is for the Mac and never enters this repo."
@@ -328,6 +333,15 @@ s_projects() {
     id=$(jq -r --arg n "hermes-$name" '.[] | select(.name == $n) | .id' <<< "$projects" | head -n1)
     [[ -n "$id" ]] || { warn "project hermes-$name not visible to the provisioner"; return 1; }
     write_env "$var" "$id"
+  done
+  for name in platform data apps; do
+    var="PROJECT_CLUSTER_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
+    id=$(jq -r --arg n "cluster-$name" '.[] | select(.name == $n) | .id' <<< "$projects" | head -n1)
+    if [[ -n "$id" ]]; then
+      write_env "$var" "$id"
+    else
+      warn "project cluster-$name is not visible to the provisioner, so Miso's access to it cannot be verified"
+    fi
   done
   [[ -n "$(_existing PROJECT_OLD || true)" ]] || write_env PROJECT_OLD "$OLD_PROJECT_DEFAULT"
   load_ids
@@ -380,14 +394,23 @@ s_copy() {
   return "$failed"
 }
 
-# ── stage 3: SOPS the machine-account tokens ──────────────────────────────
+# ── stage 3: gateway tokens and ESO bootstrap Secrets ─────────────────────
 
-s_sops_tokens() {
-  need bws sops || return 1
+# bootstrap_secret NAME TOKEN: create or replace the store's auth Secret without echoing the token.
+bootstrap_secret() {
+  printf '%s' "$2" |
+    kubectl --context "$KUBE_CONTEXT" -n external-secrets create secret generic "$1" \
+      --from-file=token=/dev/stdin --dry-run=client -o yaml |
+    kubectl --context "$KUBE_CONTEXT" -n external-secrets apply -f - >/dev/null
+}
+
+s_tokens() {
+  need bws kubectl || return 1
+  need_admin || return 1
   load_ids
+  local t v id
   ask_secret MISO_TOKEN "Paste the hermes-miso access token:"
   ask_secret BUILD_TOKEN "Paste the hermes-build access token:"
-  local t
   for t in "$MISO_TOKEN" "$BUILD_TOKEN"; do
     [[ "$t" =~ ^[A-Za-z0-9._:=+/-]+$ ]] || { warn "a token is empty or has unexpected characters"; return 1; }
   done
@@ -395,6 +418,12 @@ s_sops_tokens() {
     warn "miso token cannot read ops and shared"
     return 1
   fi
+  for v in PROJECT_CLUSTER_PLATFORM PROJECT_CLUSTER_DATA PROJECT_CLUSTER_APPS; do
+    id="${!v}"
+    [[ -n "$id" ]] || continue
+    can_read "$MISO_TOKEN" "$id" || { warn "miso token cannot read ${v#PROJECT_}"; return 1; }
+    ! can_read "$BUILD_TOKEN" "$id" || { warn "build token can read ${v#PROJECT_}, so tighten its grants"; return 1; }
+  done
   ! can_read "$MISO_TOKEN" "$PROJECT_BUILD" || { warn "miso token can read hermes-build, so tighten its grants"; return 1; }
   if ! can_read "$BUILD_TOKEN" "$PROJECT_BUILD" || ! can_read "$BUILD_TOKEN" "$PROJECT_SHARED"; then
     warn "build token cannot read build and shared"
@@ -403,27 +432,19 @@ s_sops_tokens() {
   ! can_read "$BUILD_TOKEN" "$PROJECT_OPS" || { warn "build token can read hermes-ops, so tighten its grants"; return 1; }
   say "Both tokens reach exactly their projects."
 
-  local tmp editor
-  mkdir -p "$(dirname "$BUILD_SECRET")"
-  tmp=$(mktemp)
-  printf 'apiVersion: v1\nkind: Secret\nmetadata:\n    name: hermes-build-secret\n    namespace: hermes-build\nstringData:\n    BWS_ACCESS_TOKEN: "%s"\n' "$BUILD_TOKEN" |
-    sops encrypt --filename-override "$BUILD_SECRET" --input-type yaml --output-type yaml /dev/stdin > "$tmp" || { rm -f "$tmp"; return 1; }
-  mv "$tmp" "$BUILD_SECRET"
-  sops decrypt "$BUILD_SECRET" | grep -q 'BWS_ACCESS_TOKEN' || return 1
-  say "Wrote $BUILD_SECRET."
+  store BWS_ACCESS_TOKEN "$MISO_TOKEN" "$PROJECT_OPS" || return 1
+  store BWS_ACCESS_TOKEN "$BUILD_TOKEN" "$PROJECT_BUILD" || return 1
 
-  editor=$(mktemp)
-  cat > "$editor" <<'SH'
-#!/bin/sh
-awk '/BWS_ACCESS_TOKEN:/ { i = index($0, "BWS_ACCESS_TOKEN:"); $0 = substr($0, 1, i - 1) "BWS_ACCESS_TOKEN: \"" ENVIRON["NEW_TOKEN"] "\"" } 1' "$1" > "$1.new" && mv "$1.new" "$1"
-SH
-  chmod +x "$editor"
-  NEW_TOKEN="$MISO_TOKEN" EDITOR="$editor" sops "$MISO_SECRET" || { rm -f "$editor"; return 1; }
-  rm -f "$editor"
-  sops decrypt "$MISO_SECRET" | grep -q 'BWS_ACCESS_TOKEN' || return 1
-  say "Updated $MISO_SECRET."
-  say "Commit both files on a branch and open a PR."
-  say "Once it has reconciled, check that Miso reads from hermes-ops, then run the delete-old-copies stage."
+  say "Bootstrap Secrets go into the external-secrets namespace of context $KUBE_CONTEXT, out of band and never into git:"
+  say "  $MISO_AUTH_SECRET   for the ClusterSecretStore hermes-ops"
+  say "  $BUILD_AUTH_SECRET  for the ClusterSecretStore hermes-build"
+  note "The stores come from feat/eso-cluster-wide. Set MISO_AUTH_SECRET or BUILD_AUTH_SECRET if its Secret names differ."
+  kubectl --context "$KUBE_CONTEXT" get namespace external-secrets >/dev/null 2>&1 ||
+    { warn "namespace external-secrets not found in $KUBE_CONTEXT: merge the ESO PR first"; return 1; }
+  confirm "Create or replace both Secrets in $KUBE_CONTEXT?" || return 1
+  bootstrap_secret "$MISO_AUTH_SECRET" "$MISO_TOKEN" || return 1
+  bootstrap_secret "$BUILD_AUTH_SECRET" "$BUILD_TOKEN" || return 1
+  say "Created. Recovery copies of both tokens belong in your Bitwarden Password Manager."
 }
 
 # ── stage 4: GitHub App ───────────────────────────────────────────────────
@@ -466,6 +487,25 @@ s_github_app() {
   store GITHUB_APP_INSTALLATION_ID "$GITHUB_APP_INSTALLATION_ID" "$PROJECT_SHARED" || return 1
   store GITHUB_APP_PRIVATE_KEY "$(cat "$GITHUB_APP_PEM")" "$PROJECT_SHARED" || return 1
   if confirm "Delete the local .pem now that Bitwarden holds it?"; then rm -f "$GITHUB_APP_PEM"; fi
+  rotate_github_token
+}
+
+# Miso's GITHUB_TOKEN leaked partly into a transcript, so it is replaced here.
+rotate_github_token() {
+  local code old
+  say "Rotate Miso's current GITHUB_TOKEN, because part of it leaked into a transcript."
+  open_url "https://github.com/settings/tokens"
+  step "Find the token Miso uses, then Regenerate token (or delete it and create a new one with the same scopes)."
+  ask_secret GITHUB_NEW_TOKEN "Paste the new token (Enter to skip):"
+  [[ -n "$GITHUB_NEW_TOKEN" ]] || { SKIPPED+=("rotate Miso's GITHUB_TOKEN"); return 0; }
+  code=$(http_get "https://api.github.com/user" "Authorization: Bearer $GITHUB_NEW_TOKEN") || true
+  [[ "$code" == 200 ]] || { warn "GitHub answered $code for the new token"; return 1; }
+  store GITHUB_TOKEN "$GITHUB_NEW_TOKEN" "$PROJECT_OPS" || return 1
+  old=$(bwsa secret list "$PROJECT_OLD" | jq -r '.[] | select(.key == "GITHUB_TOKEN") | .id' | head -n1)
+  if [[ -n "$old" ]]; then
+    store GITHUB_TOKEN "$GITHUB_NEW_TOKEN" "$PROJECT_OLD" || return 1
+    note "The old project holds the new value too, so the running Miso keeps working until the switch."
+  fi
 }
 
 # ── stage 5: branch ruleset ───────────────────────────────────────────────
@@ -689,31 +729,7 @@ s_talos() {
   return "$rc"
 }
 
-# ── stage 12: Miso's age key ──────────────────────────────────────────────
-
-s_age() {
-  need bws age-keygen || return 1
-  need_admin || return 1
-  load_ids
-  local dir existing pub
-  dir=$(mktemp -d)
-  existing=$(bws_get SOPS_AGE_KEY "$PROJECT_OPS") || { rm -rf "$dir"; return 1; }
-  if [[ -n "$existing" ]]; then
-    say "An age key already lives in hermes-ops, so this reuses it."
-    printf '%s\n' "$existing" > "$dir/key"
-  else
-    age-keygen -o "$dir/key" 2>/dev/null || { rm -rf "$dir"; return 1; }
-    store SOPS_AGE_KEY "$(cat "$dir/key")" "$PROJECT_OPS" || { rm -rf "$dir"; return 1; }
-  fi
-  pub=$(age-keygen -y "$dir/key") || { rm -rf "$dir"; return 1; }
-  rm -rf "$dir"
-  write_env SOPS_AGE_RECIPIENT "$pub"
-  say "Public key for the .sops.yaml follow-up PR:"
-  say "  $pub"
-  note ".sops.yaml is PGP only today. The follow-up adds this recipient and runs sops updatekeys."
-}
-
-# ── stage 13: delete old copies ───────────────────────────────────────────
+# ── stage 12: delete old copies ───────────────────────────────────────────
 
 s_delete_old() {
   need bws jq || return 1
@@ -744,15 +760,14 @@ s_delete_old() {
   say "Deleted."
 }
 
-# ── stage 14: clean-up ────────────────────────────────────────────────────
+# ── stage 13: clean-up ────────────────────────────────────────────────────
 
 s_cleanup() {
   say "Left for you to do:"
-  step "Commit $BUILD_SECRET and $MISO_SECRET on a branch and open a PR."
+  step "Merge feat/eso-cluster-wide so the hermes-ops and hermes-build stores pick up the bootstrap Secrets."
   step "Revoke Miso's old access token in Bitwarden, after the delete-old-copies stage."
   step "Delete the hermes-provisioner machine account, or at least its access token."
   step "Append the Miso public key to technitium_ssh_public_keys in tf/technitium.tf."
-  step "Open the .sops.yaml PR with the age recipient from stage 12."
   step "Make the hermes-mac token (Bitwarden → hermes-mac account) and keep it on the Mac only."
   note "Wizard state: $STATE_DIR (IDs and paths only, no secrets)."
 }
@@ -764,7 +779,7 @@ banner "Hermes split: owner setup"
 
 run "Bitwarden: projects and machine accounts" projects s_projects
 run "Bitwarden: copy existing secrets" copy s_copy
-run "SOPS: machine-account tokens" sops_tokens s_sops_tokens
+run "Gateway tokens and ESO bootstrap Secrets" tokens s_tokens
 run "GitHub App for the agents" github_app s_github_app
 run "GitHub: branch ruleset" ruleset s_ruleset
 run "Telegram: Build bot" telegram s_telegram
@@ -773,7 +788,6 @@ run "TrueNAS API key" truenas s_truenas
 run "Proxmox: miso@pve token" proxmox s_proxmox
 run "Technitium API token" technitium s_technitium
 run "Talos: os:admin config" talos s_talos
-run "age key for SOPS" age s_age
 run "Bitwarden: delete old copies" delete_old s_delete_old
 run "Clean-up" cleanup s_cleanup
 

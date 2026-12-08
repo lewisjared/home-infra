@@ -24,7 +24,8 @@ Miso stays the only privileged gateway.
 
 `scripts/hermes-split-wizard.sh` walks the owner through the steps only they can do for the Miso and Build split.
 These are the Bitwarden projects and machine accounts, the GitHub App and ruleset, the Build Telegram bot,
-Miso's SSH key, the TrueNAS, Proxmox and Technitium tokens, the Talos config and Miso's age key.
+Miso's SSH key, the TrueNAS, Proxmox and Technitium tokens and the Talos config.
+It also creates the ESO bootstrap Secrets, which never enter git.
 Each stage can be skipped, and a re-run resumes where it stopped.
 
 ## Model provider: ChatGPT subscription
