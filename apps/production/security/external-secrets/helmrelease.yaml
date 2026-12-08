@@ -22,11 +22,12 @@ spec:
         kind: HelmRepository
         name: external-secrets
   values:
-    scopedRBAC: true
-    scopedNamespace: external-secrets
+    # Cluster-wide, so the scoped external-secrets-hermes controller must not see the same stores.
+    # Stores set spec.controller to this class.
+    controllerClass: cluster
     openshiftFinalizers: false
     processClusterExternalSecret: false
-    processClusterStore: false
+    processClusterStore: true
     processClusterGenerator: false
     processClusterPushSecret: false
     processPushSecret: false
@@ -51,7 +52,7 @@ spec:
         create: false
     crds:
       createClusterExternalSecret: false
-      createClusterSecretStore: false
+      createClusterSecretStore: true
       createClusterGenerator: false
       createClusterPushSecret: false
       createPushSecret: false

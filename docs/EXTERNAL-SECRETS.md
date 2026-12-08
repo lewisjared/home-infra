@@ -1,14 +1,94 @@
 # External Secrets and Bitwarden
 
 Flux installs External Secrets Operator (ESO) and its Bitwarden SDK server via
-the `external-secrets` Kustomization, after cert-manager is ready. This first
-stage scopes the sync controller to the `external-secrets` namespace. It does
-not create a Bitwarden store, grant access to a Bitwarden project, or replace any
-existing SOPS-managed Secret. The SDK listens on an internal Service with TLS
+the `external-secrets` Kustomization, after cert-manager is ready.
+`core` and `vela-infra` depend on it, so ESO is running before anything that consumes a secret.
+The controller is cluster-wide with the controller class `cluster`.
+It processes `ClusterSecretStore` and `SecretStore`, but not `ClusterExternalSecret`, generators or `PushSecret`.
+The SDK listens on an internal Service with TLS
 issued by cert-manager and accepts ingress from the ESO controller pods only.
 The cluster-wide Reloader restarts the SDK when `bitwarden-tls-certs` changes.
-cert-manager also manages the ESO admission webhook certificate; the chart's
+cert-manager also manages the ESO admission webhook certificate, and the chart's
 separate certificate controller is disabled so it cannot read cluster Secrets.
+
+The controller can read and write Secrets in every namespace, so a store's `spec.conditions` and the
+Bitwarden project grant are the access boundary, not the controller's RBAC.
+`docs/secrets-migration.md` lists every secret to move, its store and its wave.
+
+## Controller classes
+
+Two controllers run in `external-secrets`:
+
+- `external-secrets` is cluster-wide and uses class `cluster`.
+- `external-secrets-hermes` is scoped to the `hermes` namespace and uses class `hermes`.
+  It is retired after the hermes store works.
+
+A controller reconciles a store when `spec.controller` is empty or equals its class.
+Set `spec.controller: cluster` on every `ClusterSecretStore`, so the hermes controller never sees it.
+Set `spec.controller: hermes` on any `SecretStore` in `hermes` until that controller is gone,
+because an empty value would be reconciled by both controllers.
+
+## Stores
+
+`apps/production/security/external-secrets-stores/clustersecretstores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project.
+The `external-secrets-stores` Kustomization applies it after `external-secrets` is healthy, because the HelmRelease installs the CRD:
+
+| Store          | Bitwarden project | Bootstrap Secret in `external-secrets` | Machine account |
+| -------------- | ----------------- | -------------------------------------- | --------------- |
+| `cluster`      | cluster           | `cluster-auth`                         | Miso            |
+| `hermes-ops`   | hermes-ops        | `hermes-ops-auth`                      | Miso            |
+| `hermes-build` | hermes-build      | `hermes-build-auth`                    | Build           |
+
+The plan also allows only three machine accounts: the owner's laptop, Miso and Build.
+So `cluster` and `hermes-ops` share Miso's token, which can write both projects.
+An `ExternalSecret` in a cluster namespace that names a hermes-ops item by UUID could therefore read it.
+ExternalSecret manifests need owner review under CODEOWNERS, and Miso is cluster-admin anyway, so this is accepted.
+
+Each store reads its token from the Secret `<store>-auth` in `external-secrets`, key `token`.
+Name ExternalSecret manifests `*externalsecret*.yaml` and store manifests `*secretstore*.yaml` so CODEOWNERS matches them.
+An `ExternalSecret` may set `remoteRef.key` to an item name instead of a UUID.
+The provider then looks the name up in the store's `projectID`, so names must be unique within each project.
+
+The namespaces each store serves are in `spec.conditions` and are listed in `docs/secrets-migration.md`.
+
+## Bootstrap a store token
+
+Do this once per store, from an authorised admin terminal, before the store can become `Ready`.
+The token is never committed, even encrypted.
+
+1. In Bitwarden **Secrets Manager** (not Password Manager), create the project for the store.
+2. Use the machine account from the table above.
+   Issue the stores an access token separate from the gateway's, so either can be revoked alone.
+   `cluster` and `hermes-ops` share one store token.
+3. Save the access token in the owner's Bitwarden **Password Manager** as the recovery copy.
+   A fresh cluster needs it, because ESO cannot fetch its own token.
+4. Create the bootstrap Secret.
+   This prompts without echoing the token and does not pass it as an argument.
+   Do not run it with shell tracing enabled.
+   Set `STORE` to the store name, for example `cluster`.
+
+   ```bash
+   (
+     set +x
+     set -o pipefail
+     STORE=cluster
+     read -rs -p "Bitwarden ${STORE} access token: " token || exit 1
+     printf '\n' >&2
+     [[ -n "$token" ]] || exit 1
+     printf '%s' "$token" | kubectl -n external-secrets create secret generic "${STORE}-auth" \
+       --from-file=token=/dev/stdin
+   )
+   ```
+
+5. Check the store.
+
+   ```sh
+   kubectl wait clustersecretstore/cluster --for=condition=Ready --timeout=2m
+   ```
+
+To rotate a token, issue a new one on the same machine account, delete and recreate the Secret with the steps above, then revoke the old token.
+Update the recovery copy in the same sitting.
+Miso's machine account has write access to the cluster projects, so it can create and rotate app secrets.
 
 ## Canary setup
 
@@ -101,9 +181,8 @@ separate certificate controller is disabled so it cannot read cluster Secrets.
 
 ## Production migration
 
-- Decide which namespaces the controller should manage before expanding its
-  permissions. Keep stores namespaced and machine accounts scoped to their
-  own projects. A Bitwarden project grant is the access boundary; a list of
+- Keep machine accounts scoped to their own projects and each store's
+  `spec.conditions` narrow. A Bitwarden project grant is the access boundary, and a list of
   UUIDs in Git is not. Restrict who can change stores or create workloads in
   namespaces holding bootstrap credentials.
 - Use a new Secret name for initial migration to avoid Flux prune deleting a
