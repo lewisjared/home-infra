@@ -303,7 +303,7 @@ have their `data` and `stringData` fields auto-encrypted.
 sops apps/production/security/authelia/authelia-secrets.yaml
 
 # Decrypt to stdout
-sops -d apps/production/apps/unifi/unifi-secret.yaml
+sops -d apps/production/apps/unifi/volsync-secret.yaml
 ```
 
 Flux decrypts secrets in-cluster via the `sops-gpg` secret containing the PGP private key.

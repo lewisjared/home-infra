@@ -85,6 +85,8 @@ The media apps and homepage move first, as wave 2a.
 Their Bitwarden items are `<APP>_API_KEY`, `SABNZBD_NZB_KEY` and `PROXMOX_HOMEPAGE_TOKEN_{ID,SECRET}`,
 shared between each app and homepage.
 After the merge, Prowlarr's app links, the SABnzbd download clients, Bazarr and Jellyseerr get the new keys through their APIs.
+UniFi reads its Mongo password from `/config/data/system.properties`, written on first start,
+so a rotation changes the Mongo user and that file, then restarts the pod. `MONGO_PASS` only matters on an empty volume.
 
 | File (under `apps/production/`)                  | Secret                           | Keys                                                                                                                   | Consumer                              | Manual rotation step                                                                                                                 | Store   |
 | ------------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------- |

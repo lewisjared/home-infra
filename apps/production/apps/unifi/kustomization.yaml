@@ -4,6 +4,6 @@ kind: Kustomization
 namespace: unifi
 resources:
   - namespace.yaml
-  - unifi-secret.yaml
+  - externalsecret.yaml
   - volsync-secret.yaml
   - helmrelease.yaml
