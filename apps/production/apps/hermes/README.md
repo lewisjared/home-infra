@@ -44,10 +44,11 @@ Re-run `hermes auth add openai-codex` if the logs report a dead refresh token.
 
 ## Webapp
 
-Application secrets such as `GITHUB_TOKEN` live in Bitwarden Secrets Manager
-(project `1b86225f-e147-4c16-9383-b47500348d9b`), not in `hermes-secret.yaml`.
+Application secrets such as `GITHUB_TOKEN` live in the Bitwarden Secrets Manager project `hermes-ops`
+(`1b86225f-e147-4c16-9383-b47500348d9b`).
 Hermes strips GitHub tokens from terminal children, so tools load them through Hermes's secret loader.
-`hermes-secret.yaml` only holds `BWS_ACCESS_TOKEN`, which can read and write that project.
+The Secret `hermes-runtime` only holds `BWS_ACCESS_TOKEN` (Miso's gateway token, read and write on hermes-ops and cluster).
+`externalsecret.yaml` syncs it from the `hermes-ops` store.
 
 The gateway serves the Webapp at <https://hermes.home.lewelly.com>, signed in through Authelia.
 Its settings live in `/opt/data/config.yaml` on the PVC.
