@@ -12,6 +12,7 @@ spec:
     name: flux-system
   dependsOn:
     - name: bootstrap
+    - name: external-secrets
   decryption:
     provider: sops
     secretRef:
