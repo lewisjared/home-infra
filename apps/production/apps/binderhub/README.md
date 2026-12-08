@@ -5,6 +5,9 @@ spawns a prebuilt singleuser image with the
 [`Climate-REF/climate-ref-tutorials`](https://github.com/Climate-REF/climate-ref-tutorials)
 notebooks baked in.
 
+Disabled on 2026-12-08, along with the `climate-ref` Cloudflare tunnel that served `tutorials.climate-ref.org`.
+Re-enabling needs a new tunnel token and the `binderhub/ks.yaml` line restored in `apps/production/apps/kustomization.yaml`.
+
 > Directory is still named `binderhub/` for git-history continuity.
 > Originally planned as BinderHub,
 > but on-cluster image builds (dind/repo2docker) don't work on Talos workers
@@ -40,7 +43,6 @@ flux reconcile kustomization binderhub
 kubectl -n binderhub get pods
 kubectl -n binderhub logs deploy/hub
 kubectl -n binderhub logs deploy/proxy
-kubectl -n cloudflared logs deploy/cloudflared-climate-ref
 ```
 
 Force a fresh singleuser image pull (next session starts with the new digest):
