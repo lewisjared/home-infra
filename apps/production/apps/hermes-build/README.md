@@ -9,15 +9,11 @@ It takes Telegram and Desktop chat and holds the single kanban board for home wo
 - Egress reaches DNS, the Kube API, Hindsight, Miso's peer API and the public internet.
   RFC1918, CGNAT, link-local, multicast and the pod and service CIDRs are denied.
 - Ingress is Traefik to the peer API on 8642, at `https://hermes-build-api.home.lewelly.com` (private gateway).
-- Nothing in the pod is privileged.
-- Image builds use a rootless BuildKit sidecar (uid 1000) reached on pod loopback, `tcp://127.0.0.1:1234`.
-  `BUILDKIT_HOST` is set and an init container copies in `buildctl`.
-- `docker run`, compose and any other Docker daemon use do not work. Run tests as Jobs in `hermes-build-jobs` instead.
-- The namespace enforces `privileged` pod security and audits `baseline`.
-  Baseline rejects the sidecar's explicit `Unconfined` seccomp profile, which rootless BuildKit needs because the Talos kubelet defaults pods to `RuntimeDefault`.
-  `restricted` is out because the gateway image starts as root.
+- Nothing in the pod is privileged, and there is no Docker daemon or BuildKit.
+  The namespace enforces `baseline` pod security.
+  The gateway starts as root for s6 but sets no privileged mode, added capabilities, host namespaces or seccomp override.
 - It runs under the `agent-workload` PriorityClass (negative value, never preempts), so it is evicted before cluster workloads under pressure.
-- CPU limits (2 main, 8 BuildKit) stop a build starving etcd on the control-plane nodes.
+- The CPU limit of 2 stops the pod starving etcd on the control-plane nodes.
 
 ## Escalation
 
@@ -33,6 +29,14 @@ Every other credential comes from Bitwarden Secrets Manager.
 VolSync (kopia) credentials live in `volsync-secret`.
 Both files come from the split wizard and are added to `kustomization.yaml` when they exist.
 
+## Building images
+
+Build does not build images.
+It pushes a branch and waits for a GitHub Actions workflow on the in-cluster ARC runners, which pushes to `ghcr.io`.
+The repo needs an image-build workflow, and must be listed in the `runners-repos` ResourceSet
+(`apps/production/apps/github-runners/runners-repos/resourceset.yaml`) to use those runners.
+Rootless BuildKit is not an option, because Talos sets `user.max_user_namespaces` to 0.
+
 ## Test jobs
 
 The ServiceAccount can create, get, list, watch and delete pods, Jobs and ConfigMaps in `hermes-build-jobs`, and read pod logs.
@@ -43,4 +47,6 @@ It is capped at 20 pods, 16 CPU and 32Gi of limits.
 Its egress is DNS and the public internet only.
 
 The cluster has no in-cluster registry (Spegel only mirrors).
-Jobs pull images BuildKit pushes to `ghcr.io`, using the GitHub App.
+Jobs pull the images the workflow pushes to `ghcr.io`.
+Public packages pull as they are.
+Private packages need an `imagePullSecret` with a `read:packages` token, which does not exist in `hermes-build-jobs` yet.

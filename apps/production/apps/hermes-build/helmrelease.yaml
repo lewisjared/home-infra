@@ -64,17 +64,13 @@ spec:
               # dependencies. Keep reusable CLIs on PATH instead.
               PYTHONPATH: ""
               PYTHONNOUSERSITE: "1"
-              PATH: /opt/buildkit/bin:/opt/data/bin:/opt/data/home/.local/bin:/opt/hermes/bin:/opt/hermes/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PATH: /opt/data/bin:/opt/data/home/.local/bin:/opt/hermes/bin:/opt/hermes/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
               # Needed for the in-cluster Hindsight and Miso peer URLs.
               # The egress NetworkPolicy is the boundary: it denies every other private range.
               HERMES_ALLOW_PRIVATE_URLS: "true"
               # Peer API for `hermes peer` (docs/hermes-peering.md). API_SERVER_KEY lives in /opt/data/.env.
               API_SERVER_HOST: 0.0.0.0
               API_SERVER_PORT: "8642"
-              # Image builds go to the rootless BuildKit sidecar on pod loopback.
-              # There is no Docker daemon, so `docker run` and compose do not work.
-              BUILDKIT_HOST: tcp://127.0.0.1:1234
-              DOCKER_CONFIG: /opt/data/home/.docker
             # s6 drops privileges to uid 10000 (not an escalation), so blocking
             # new privileges is safe and mirrors the docs' `no-new-privileges`.
             securityContext:
@@ -99,49 +95,6 @@ spec:
               limits:
                 cpu: "2"
                 memory: 8Gi
-
-          # Rootless BuildKit: not privileged, builds in a user namespace, so seccomp must be Unconfined.
-          # Listens on pod loopback because its unix socket is owned by uid 1000, which the gateway user cannot use.
-          buildkitd:
-            image:
-              repository: docker.io/moby/buildkit
-              tag: v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
-            args:
-              - --oci-worker-no-process-sandbox
-              - --addr=tcp://127.0.0.1:1234
-            securityContext:
-              runAsUser: 1000
-              runAsGroup: 1000
-              seccompProfile:
-                type: Unconfined
-            probes:
-              startup:
-                enabled: true
-                custom: true
-                spec:
-                  exec:
-                    command: ["buildctl", "--addr", "tcp://127.0.0.1:1234", "debug", "workers"]
-                  periodSeconds: 5
-                  failureThreshold: 24
-            resources:
-              requests:
-                cpu: 500m
-                memory: 4Gi
-              limits:
-                cpu: "8"
-                memory: 16Gi
-
-        initContainers:
-          # Gives main the buildctl client, which the gateway image does not ship.
-          buildctl:
-            image:
-              repository: docker.io/moby/buildkit
-              tag: v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
-            command: ["cp", "/usr/bin/buildctl", "/out/buildctl"]
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop: [ALL]
 
     service:
       main:
@@ -190,20 +143,3 @@ spec:
           main:
             main:
               - path: /dev/shm
-      buildkit-bin:
-        type: emptyDir
-        advancedMounts:
-          main:
-            main:
-              - path: /opt/buildkit/bin
-                readOnly: true
-            buildctl:
-              - path: /out
-      buildkit-state:
-        type: emptyDir
-        # Evicts the pod before the layer cache can fill the node disk.
-        sizeLimit: 60Gi
-        advancedMounts:
-          main:
-            buildkitd:
-              - path: /home/user/.local/share/buildkit

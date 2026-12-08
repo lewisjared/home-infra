@@ -5,7 +5,6 @@ metadata:
   name: hermes-build
   labels:
     app.kubernetes.io/part-of: home-infra
-    # Not baseline: the rootless BuildKit sidecar needs an explicit Unconfined seccomp profile,
-    # which baseline rejects. No container is privileged and none adds capabilities.
-    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline
