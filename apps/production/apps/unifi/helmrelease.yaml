@@ -42,7 +42,7 @@ spec:
               MONGO_INITDB_ROOT_PASSWORD: &mongoPass
                 valueFrom:
                   secretKeyRef:
-                    name: unifi-secret
+                    name: unifi-runtime
                     key: MONGO_PASS
             probes:
               startup:
