@@ -9,7 +9,8 @@ It takes Telegram and Desktop chat and holds the single kanban board for home wo
 - Egress reaches DNS, the Kube API, Hindsight, Miso's peer API and the public internet.
   RFC1918, CGNAT, link-local, multicast and the pod and service CIDRs are denied.
 - Ingress is Traefik to the peer API on 8642, at `https://hermes-build-api.home.lewelly.com` (private gateway).
-- It runs on `talos-master-3`, the VM on the churro Proxmox host, with a larger Docker-in-Docker sidecar for builds.
+- It has a larger Docker-in-Docker sidecar for builds, with CPU limits (2 main, 8 dind) so a build cannot starve etcd on the control-plane nodes.
+- It runs under the `agent-workload` PriorityClass (negative value, never preempts), so it is evicted before cluster workloads under pressure.
 
 ## Escalation
 

@@ -25,9 +25,8 @@ spec:
     defaultPodOptions:
       # The ServiceAccount is bound to the built-in view role, which reads no Secrets.
       automountServiceAccountToken: true
-      # Pinned to the churro Proxmox host, which has the memory and CPU for builds.
-      nodeSelector:
-        kubernetes.io/hostname: talos-master-3
+      # Evicted before cluster workloads under pressure. Every node also runs etcd.
+      priorityClassName: agent-workload
       # The image runs s6-overlay's /init as PID 1, which starts as root to
       # remap the internal `hermes` user to HERMES_UID/HERMES_GID and chown /opt/data,
       # then drops each supervised service to that user.
@@ -98,8 +97,9 @@ spec:
             resources:
               requests:
                 cpu: 500m
-                memory: 2Gi
+                memory: 1Gi
               limits:
+                cpu: "2"
                 memory: 8Gi
 
           # Docker-in-Docker sidecar for image builds and test runs.
@@ -126,8 +126,9 @@ spec:
             resources:
               requests:
                 cpu: 500m
-                memory: 1Gi
+                memory: 4Gi
               limits:
+                cpu: "8"
                 memory: 16Gi
 
     service:

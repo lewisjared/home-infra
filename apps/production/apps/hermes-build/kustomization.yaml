@@ -5,6 +5,7 @@ namespace: hermes-build
 resources:
   - namespace.yaml
   - rbac.yaml
+  - priorityclass.yaml
   - httproute.yaml
   - network-policy.yaml
   - kubeconfig.yaml
