@@ -20,6 +20,13 @@ Miso stays the only privileged gateway.
 - Miso no longer keeps its own kanban board.
 - Both gateways share Hindsight, and credentials never go into memory.
 
+## Split setup wizard
+
+`scripts/hermes-split-wizard.sh` walks the owner through the steps only they can do for the Miso and Build split.
+These are the Bitwarden projects and machine accounts, the GitHub App and ruleset, the Build Telegram bot,
+Miso's SSH key, the TrueNAS, Proxmox and Technitium tokens, the Talos config and Miso's age key.
+Each stage can be skipped, and a re-run resumes where it stopped.
+
 ## Model provider: ChatGPT subscription
 
 Hermes uses the `openai-codex` provider, which bills against the ChatGPT plan rather than per API token.
