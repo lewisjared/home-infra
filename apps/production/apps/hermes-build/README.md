@@ -27,11 +27,11 @@ See [docs/hermes-peering.md](../../../../docs/hermes-peering.md).
 Nothing secret is in git.
 Two ExternalSecrets in `external-secrets.yaml` create the Secrets, through Bitwarden Secrets Manager:
 
-- `hermes-build-secret` holds `BWS_ACCESS_TOKEN` for the `hermes-build` machine account, from the `hermes-build` ClusterSecretStore.
-- `volsync-secret` holds the shared kopia `KOPIA_REPOSITORY` and `KOPIA_PASSWORD`, from the `cluster-data` ClusterSecretStore.
+- `hermes-build-secret` holds `BWS_ACCESS_TOKEN` for the `hermes-build` machine account, from the `bitwarden-hermes-build` ClusterSecretStore.
+- `volsync-secret` holds the shared kopia `KOPIA_REPOSITORY` and `KOPIA_PASSWORD`, from the `bitwarden-cluster-backup` ClusterSecretStore.
 
 Both stores come from the cluster-wide ESO change.
-Create the kopia items in `cluster-data` with the current values.
+Create the kopia items in `cluster-backup` with the current values.
 The password is the shared repository's encryption key, so it is rotated once with the repository in the platform wave.
 Every other credential is read from Bitwarden by the gateway itself.
 The pod waits for `hermes-build-secret` to sync.
