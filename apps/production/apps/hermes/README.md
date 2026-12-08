@@ -1,23 +1,24 @@
 # Hermes deployment notes
 
-This deployment is the current privileged diagnostics instance:
-it runs with a cluster-wide read-only diagnostic ServiceAccount, debug subresource access
-(`pods/exec`, `pods/attach`, `pods/portforward`), and private URL access enabled for in-cluster troubleshooting.
+This deployment is Miso, the privileged ops gateway.
+Its ServiceAccount is bound to `cluster-admin`,
+and it has private URL access enabled for LAN and tailnet administration.
+Changes to its RBAC, credentials or egress need owner review.
 
-Hermes profiles and chat allowlists are useful administration tools, but they are not a hard security boundary.
-If normal chat usage should be separated from cluster diagnostics,
-create a second Hermes deployment rather than only adding a second profile inside this pod.
+Hermes profiles and chat allowlists are not a hard security boundary.
+Day-to-day chat therefore belongs on a separate gateway rather than a profile inside this pod.
 
-Recommended split path:
+## Planned split
 
-1. Keep this instance as `hermes-admin`/diagnostics with restricted admin-only
-   chat channels, the diagnostic RBAC, and private URL access.
-2. Add a separate non-privileged `hermes` instance with its own namespace or
-   labels, ServiceAccount, Secret, PVC, NetworkPolicy, and bot identity/channel.
-3. Give the normal instance no Kubernetes API RBAC, keep
-   `HERMES_ALLOW_PRIVATE_URLS` disabled, and add egress policy excluding RFC1918/cluster destinations.
-4. Route day-to-day chat to the non-privileged instance;
-   use the privileged instance only for trusted cluster administration.
+The current design is a second gateway, `hermes-build`, in its own namespace.
+It is the owner's primary gateway and holds the single kanban board for home work.
+Miso stays the only privileged gateway.
+
+- Build gets the built-in `view` ClusterRole, which excludes Secrets.
+- Build has internet egress only, plus Hindsight, the Kube API, cluster DNS and Miso's peer API on 8642.
+- Build hands ops work to Miso through a relay profile that calls `hermes peer run miso`.
+- Miso no longer keeps its own kanban board.
+- Both gateways share Hindsight, and credentials never go into memory.
 
 ## Model provider: ChatGPT subscription
 
