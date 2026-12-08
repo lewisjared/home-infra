@@ -208,6 +208,7 @@ BUILD_AUTH_SECRET="${BUILD_AUTH_SECRET:-hermes-build-auth}"
 CLUSTER_AUTH_SECRET="${CLUSTER_AUTH_SECRET:-cluster-auth}"
 KUBE_CONTEXT="${KUBE_CONTEXT:-home-prod}"
 PVE_HOSTS="churro:10.10.10.10 mole-proxmox:10.10.10.11 taco:10.10.10.12 nacho:10.10.10.13 tamale:10.10.10.14"
+TRUENAS_SSH_USER="${TRUENAS_SSH_USER:-miso}"
 TECHNITIUM_HOSTS="technitium-1:10.10.20.71 technitium-2:10.10.20.72"
 SHARED_RE='^(HINDSIGHT_.*|EXA_.*|(OPENAI|ANTHROPIC|OPENROUTER|GEMINI|GOOGLE|MISTRAL|XAI|GROQ|DEEPSEEK|ZAI|KIMI|MINIMAX)_.*(KEY|TOKEN))$'
 
@@ -316,7 +317,8 @@ bws_get() {
 }
 
 # can_read TOKEN PROJECT_ID
-can_read() { BWS_ACCESS_TOKEN="$1" bws secret list "$2" >/dev/null 2>&1; }
+# bws secret list succeeds with an empty list for a project the token cannot see, so check the project list.
+can_read() { BWS_ACCESS_TOKEN="$1" bws project list | jq -e --arg p "$2" 'any(.[]; .id == $p)' >/dev/null 2>&1; }
 
 # curl_cfg URL HEADER [insecure]: a curl config, so the secret stays off the process list.
 curl_cfg() {
@@ -603,9 +605,10 @@ s_telegram() {
 
 # ── stage 8: Miso's SSH key ───────────────────────────────────────────────
 
+# ssh_probe KEY HOST [USER]
 ssh_probe() {
   ssh -i "$1" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 \
-    -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR "root@$2" true 2>/dev/null
+    -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR "${3:-root}@$2" true 2>/dev/null
 }
 
 s_ssh() {
@@ -652,13 +655,13 @@ s_ssh() {
 
   say "TrueNAS on mole (10.10.20.20) is manual because the UI replaces the whole key list."
   open_url "https://10.10.20.20/ui/credentials/users"
-  step "Local Users → root (or a dedicated user) → Edit → Authorized Keys: append the public key above."
-  step "System → Services: SSH must be running, with root login by key allowed."
+  step "Local Users → $TRUENAS_SSH_USER → Edit → Authorized Keys: append the public key above. Allow passwordless sudo."
+  step "System → Services: SSH must be running."
   pause "Key saved on mole?"
-  if ssh_probe "$key" 10.10.20.20; then
+  if ssh_probe "$key" 10.10.20.20 "$TRUENAS_SSH_USER"; then
     say "mole accepts the key."
   else
-    warn "TrueNAS on mole refuses the key as root (a dedicated user is not probed)"
+    warn "TrueNAS on mole refuses the key for $TRUENAS_SSH_USER"
     pending+=(mole)
   fi
   rm -rf "$dir"

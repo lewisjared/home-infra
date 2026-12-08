@@ -17,14 +17,15 @@ Use live changes only to diagnose or to recover, then open the PR that makes the
 
 Credentials come from the Bitwarden project `hermes-ops`, loaded into the environment at startup.
 
-| Target         | Credential                    | Use                                             |
-| -------------- | ----------------------------- | ----------------------------------------------- |
-| mole (TrueNAS) | API key, SSH key              | API for datasets and shares, SSH for shell work |
-| Proxmox nodes  | `miso@pve` API token, SSH key | API for VMs and storage, SSH for node work      |
-| Technitium     | API token                     | DNS records and zones                           |
-| Talos          | `os:admin` talosconfig        | `talosctl` against the nodes                    |
-| SOPS           | age key                       | `sops` edit and decrypt of repository secrets   |
+| Target         | Credential                                       | Use                                                |
+| -------------- | ------------------------------------------------ | -------------------------------------------------- |
+| mole (TrueNAS) | `TRUENAS_API_KEY`, SSH key as `miso` (sudo)      | API for datasets and shares, SSH for shell and GPU |
+| Proxmox nodes  | `PROXMOX_API_TOKEN` (`miso@pve`), SSH key, root  | API for VMs and containers, SSH for node work      |
+| Technitium     | `TECHNITIUM_API_TOKEN`, `TECHNITIUM_URL`         | DNS records and zones                              |
+| Talos          | `TALOSCONFIG` (`os:admin`)                       | `talosctl` against the nodes                       |
+| Bitwarden      | `BWS_ACCESS_TOKEN`, write on hermes-ops, cluster | Create and rotate app secrets for External Secrets |
 
+The SSH key is `MISO_SSH_PRIVATE_KEY`.
 Read the secret names from the environment. Never print their values.
 
 ## Rules
