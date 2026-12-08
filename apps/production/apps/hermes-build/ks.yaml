@@ -16,7 +16,7 @@ spec:
   dependsOn:
     - name: core
     - name: storage
-    - name: external-secrets
+    - name: external-secrets-stores
   components:
     - ../../../../components/volsync
     - ../../../../components/alerts

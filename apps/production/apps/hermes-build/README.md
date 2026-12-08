@@ -25,7 +25,7 @@ See [docs/hermes-peering.md](../../../../docs/hermes-peering.md).
 ## Secrets
 
 Nothing secret is in git.
-Two ExternalSecrets in `external-secrets.yaml` create the Secrets, through Bitwarden Secrets Manager:
+Two ExternalSecrets in `externalsecrets.yaml` create the Secrets, through Bitwarden Secrets Manager:
 
 - `hermes-build-secret` holds `BWS_ACCESS_TOKEN` for the `hermes-build` machine account, from the `hermes-build` ClusterSecretStore.
 - `volsync-secret` holds the shared kopia `KOPIA_REPOSITORY` and `KOPIA_PASSWORD`, from the same store.
