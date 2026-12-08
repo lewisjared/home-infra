@@ -22,7 +22,6 @@ spec:
         kind: HelmRepository
         name: external-secrets
   values:
-    # Cluster-wide, so the scoped external-secrets-hermes controller must not see the same stores.
     # Stores set spec.controller to this class.
     controllerClass: cluster
     openshiftFinalizers: false

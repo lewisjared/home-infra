@@ -55,7 +55,7 @@ Low-risk apps go first and the platform goes last, so a mistake in the process c
 | Wave | Scope                            | Files | Gate to start                                                    |
 | ---- | -------------------------------- | ----- | ---------------------------------------------------------------- |
 | 0    | Cluster-wide ESO and stores (PR) | 0     | Owner supplies the hermes-build project ID and bootstrap tokens  |
-| 1    | Hermes                           | 1     | Wave 0 healthy. Then retire `external-secrets-hermes` and canary |
+| 1    | Hermes (done)                    | 1     | Wave 0 healthy. Then retire `external-secrets-hermes` and canary |
 | 2    | Low-risk apps                    | 9     | Wave 1 verified                                                  |
 | 3    | Apps with provider credentials   | 9     | Wave 2 verified                                                  |
 | 4    | Data                             | 15    | CNPG role behaviour confirmed                                    |
@@ -209,9 +209,8 @@ Current order:
 bootstrap (cert-manager, cert-issuers) -> external-secrets -> core -> storage, security, ...
 ```
 
-This PR adds `external-secrets` to `core` and `vela-infra` (`vela-infra` had no dependencies).
+PR #456 added `external-secrets` to `core` and `vela-infra` (`vela-infra` had no dependencies).
 Everything else depends on `core` directly or through another Kustomization, so ESO now comes before every consumer.
-`external-secrets-hermes` depends on `external-secrets` and `hermes`, and `hermes` depends on `core`, so there is no loop.
 ESO webhook certificates come from the self-signed `bitwarden-selfsigned` Issuer in `external-secrets`, not from cert-issuers.
 cert-manager is the only thing ESO needs from `bootstrap`.
 
@@ -251,5 +250,5 @@ Fix before wave 6:
 - All `decryption` blocks are removed from `clusters/production/*.yaml` and the app `ks.yaml` files.
 - `.sops.yaml` is removed, and the `sops-gpg` Secret is deleted and its key retired.
 - The `forbid-secrets` hook stays, and a check rejects any `kind: Secret` with data in git.
-- `external-secrets-hermes` and the canary are removed after wave 1.
+- `external-secrets-hermes` and the canary were removed in wave 1.
 - CODEOWNERS protects `ExternalSecret`, `SecretStore` and `ClusterSecretStore` manifests and `apps/production/security/external-secrets*`.

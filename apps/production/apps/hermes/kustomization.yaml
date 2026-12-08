@@ -8,7 +8,7 @@ resources:
   - httproute.yaml
   - network-policy.yaml
   - catalog-pvc.yaml
-  - hermes-secret.yaml
+  - externalsecret.yaml
   - volsync-secret.yaml
   - kubeconfig.yaml
   - helmrelease.yaml
