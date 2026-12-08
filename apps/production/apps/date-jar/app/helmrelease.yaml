@@ -24,7 +24,7 @@ spec:
   values:
     defaultPodOptions:
       imagePullSecrets:
-        - name: ghcr-pull-secret
+        - name: ghcr-pull-runtime
       securityContext:
         runAsNonRoot: true
         runAsUser: 100
