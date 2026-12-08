@@ -23,7 +23,7 @@ Removing a SOPS file does not invalidate an old credential, so step 5 is the ste
 
 ## Stores
 
-One `ClusterSecretStore` per Bitwarden project, defined in `apps/production/security/external-secrets-stores/cluster-secret-stores.yaml`.
+One `ClusterSecretStore` per Bitwarden project, defined in `apps/production/security/external-secrets/cluster-secret-stores.yaml`.
 Each is restricted with `spec.conditions[].namespaces`.
 The Bitwarden project grant is the real boundary.
 Any `ExternalSecret` in an allowed namespace can read any item the store's machine account can see.
@@ -38,21 +38,21 @@ This inventory adds two, because two groups of secrets cross the proposed tiers:
   They are needed both in `database` and in the namespace of each consuming app.
   A dedicated store avoids giving the apps the Barman and monitoring credentials in `cluster-data`.
 
-| Store                        | Namespaces                                                                                                               | Holds                                                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `bitwarden-cluster-platform` | cert-manager, flux-system, external-dns, cloudflared, tailscale, rook-ceph, democratic-csi, seaweedfs, authelia          | DNS and ACME tokens, tunnels, storage backends, Authelia keys |
-| `bitwarden-cluster-data`     | database, monitoring, vela-s3                                                                                            | Barman and s3proxy credentials, alerting and Grafana secrets  |
-| `bitwarden-cluster-db-roles` | database, date-jar, hindsight, immich                                                                                    | Postgres role passwords                                       |
-| `bitwarden-cluster-backup`   | authelia, hermes, home-assistant, media, unifi                                                                           | Kopia repository credentials                                  |
-| `bitwarden-cluster-apps`     | binderhub, careers-vic, date-jar, default, flux-system, github-runners, hindsight, homepage, immich, media, unifi, voice | Application and registry credentials                          |
-| `bitwarden-hermes-ops`       | hermes                                                                                                                   | Hermes runtime credentials                                    |
-| `bitwarden-hermes-build`     | hermes-build                                                                                                             | Hermes build credentials                                      |
+| Store              | Namespaces                                                                                                               | Holds                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `cluster-platform` | cert-manager, flux-system, external-dns, cloudflared, tailscale, rook-ceph, democratic-csi, seaweedfs, authelia          | DNS and ACME tokens, tunnels, storage backends, Authelia keys |
+| `cluster-data`     | database, monitoring, vela-s3                                                                                            | Barman and s3proxy credentials, alerting and Grafana secrets  |
+| `cluster-db-roles` | database, date-jar, hindsight, immich                                                                                    | Postgres role passwords                                       |
+| `cluster-backup`   | authelia, hermes, home-assistant, media, unifi                                                                           | Kopia repository credentials                                  |
+| `cluster-apps`     | binderhub, careers-vic, date-jar, default, flux-system, github-runners, hindsight, homepage, immich, media, unifi, voice | Application and registry credentials                          |
+| `hermes-ops`       | hermes                                                                                                                   | Hermes runtime credentials                                    |
+| `hermes-build`     | hermes-build                                                                                                             | Hermes build credentials                                      |
 
 `flux-system` is in both `cluster-platform` and `cluster-apps`.
 Flux can already read everything in the cluster, so this widens nothing, and it keeps the vela and GitHub tokens out of the platform project.
 `default` is in `cluster-apps` only for the Docker Hub pull secret.
 
-Each store reads its machine account token from a bootstrap Secret `bitwarden-<store>-auth` in `external-secrets`.
+Each store reads its machine account token from a bootstrap Secret `<store>-auth` (key `token`) in `external-secrets`.
 These are created by hand and never committed (see `docs/EXTERNAL-SECRETS.md`).
 
 ## Waves
@@ -65,9 +65,18 @@ Low-risk apps go first and the platform goes last, so a mistake in the process c
 | 1    | Hermes                           | 1     | Wave 0 healthy. Then retire `external-secrets-hermes` and canary |
 | 2    | Low-risk apps                    | 9     | Wave 1 verified                                                  |
 | 3    | Apps with provider credentials   | 9     | Wave 2 verified                                                  |
-| 4    | Data and backups                 | 20    | Kopia procedure and CNPG role behaviour confirmed                |
-| 5    | Platform                         | 11    | Waves 1 to 4 verified, recovery drill done                       |
+| 4    | Data                             | 15    | CNPG role behaviour confirmed                                    |
+| 5    | Platform and Kopia               | 16    | Waves 1 to 4 verified, recovery drill done                       |
 | 6    | Cert issuers and SOPS retirement | 1     | `bootstrap` split done (see Flux ordering)                       |
+
+## Conventions
+
+- Store names are exactly the tier names, and each store reads its token from the Secret `<tier>-auth` in `external-secrets`, key `token`.
+- Name ExternalSecret manifests `*externalsecret*.yaml` and store manifests `*secretstore*.yaml`, so CODEOWNERS patterns match them.
+  Each wave follows this.
+- The Bitwarden provider looks a secret up by name when `remoteRef.key` is not a UUID.
+  This needs `projectID` on the store (every store here sets it) and names that are unique within the project.
+  Two items with the same name in one project make the lookup fail.
 
 ## Inventory
 
@@ -79,17 +88,17 @@ Low-risk apps go first and the platform goes last, so a mistake in the process c
 
 ### Wave 2: Low-risk apps
 
-| File (under `apps/production/`)                  | Secret                           | Keys                                                                                                                                                     | Consumer                              | Manual rotation step                                                                                                                 | Store |
-| ------------------------------------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| `apps/careers-vic/careers-vic-secret.sops.yaml`  | `careers-vic/careers-vic-secret` | `CLAUDE_CODE_OAUTH_TOKEN`                                                                                                                                | careers-vic HelmRelease               | Issue a new token with `claude setup-token`, revoke the old one                                                                      | apps  |
-| `apps/voice/voice-secret.yaml`                   | `voice/voice-secret`             | `HASS_TOKEN`                                                                                                                                             | speech-to-phrase                      | New long-lived token in the Home Assistant profile, delete the old one                                                               | apps  |
-| `apps/homepage/homepage-secret.yaml`             | `homepage/homepage-media-keys`   | `HOMEPAGE_VAR_*_KEY` (Jellyfin, Jellyseerr, Radarr, Sonarr, Prowlarr, Bazarr, SABnzbd), `HOMEPAGE_VAR_PROXMOX_USERNAME`, `HOMEPAGE_VAR_PROXMOX_PASSWORD` | homepage Deployment                   | New Jellyfin, Jellyseerr and Bazarr keys in their UIs, new Proxmox password. Arr and SABnzbd keys share items with the media secrets | apps  |
-| `apps/media/prowlarr/prowlarr-secret.yaml`       | `media/prowlarr-secret`          | `PROWLARR__AUTH__APIKEY`                                                                                                                                 | prowlarr HelmRelease (env)            | None. Update the same item used by homepage, Radarr and Sonarr indexer links                                                         | apps  |
-| `apps/media/radarr/radarr-secret.yaml`           | `media/radarr-secret`            | `RADARR__AUTH__APIKEY`                                                                                                                                   | radarr HelmRelease (env)              | None. Update Prowlarr and homepage consumers of the key                                                                              | apps  |
-| `apps/media/sonarr/sonarr-secret.yaml`           | `media/sonarr-secret`            | `SONARR__AUTH__APIKEY`                                                                                                                                   | sonarr HelmRelease (env)              | None. Update Prowlarr and homepage consumers of the key                                                                              | apps  |
-| `apps/media/sabnzbd/sabnzbd-secret.yaml`         | `media/sabnzbd-secret`           | `SABNZBD__API_KEY`, `SABNZBD__NZB_KEY`                                                                                                                   | sabnzbd HelmRelease (env)             | None. Update Radarr, Sonarr and homepage consumers of the key                                                                        | apps  |
-| `apps/media/qbittorrent/qbittorrent-secret.yaml` | `media/qbittorrent-secret`       | `OPENVPN_USER`, `OPENVPN_PASSWORD`, `WIREGUARD_PRIVATE_KEY`                                                                                              | qbittorrent HelmRelease (VPN sidecar) | VPN provider console: new credentials and a new WireGuard key pair                                                                   | apps  |
-| `apps/unifi/unifi-secret.yaml`                   | `unifi/unifi-secret`             | `MONGO_PASS`                                                                                                                                             | unifi HelmRelease                     | Change the MongoDB user password with mongosh before the new value syncs                                                             | apps  |
+| File (under `apps/production/`)                  | Secret                           | Keys                                                                                                                   | Consumer                              | Manual rotation step                                                                                                                 | Store |
+| ------------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| `apps/careers-vic/careers-vic-secret.sops.yaml`  | `careers-vic/careers-vic-secret` | `CLAUDE_CODE_OAUTH_TOKEN`                                                                                              | careers-vic HelmRelease               | Issue a new token with `claude setup-token`, revoke the old one                                                                      | apps  |
+| `apps/voice/voice-secret.yaml`                   | `voice/voice-secret`             | `HASS_TOKEN`                                                                                                           | speech-to-phrase                      | New long-lived token in the Home Assistant profile, delete the old one                                                               | apps  |
+| `apps/homepage/homepage-secret.yaml`             | `homepage/homepage-media-keys`   | HOMEPAGE_VAR_{JELLYFIN,JELLYSEERR,RADARR,SONARR,PROWLARR,BAZARR,SABNZBD}_KEY, HOMEPAGE_VAR_PROXMOX_{USERNAME,PASSWORD} | homepage Deployment                   | New Jellyfin, Jellyseerr and Bazarr keys in their UIs, new Proxmox password. Arr and SABnzbd keys share items with the media secrets | apps  |
+| `apps/media/prowlarr/prowlarr-secret.yaml`       | `media/prowlarr-secret`          | `PROWLARR__AUTH__APIKEY`                                                                                               | prowlarr HelmRelease (env)            | None. Update the same item used by homepage, Radarr and Sonarr indexer links                                                         | apps  |
+| `apps/media/radarr/radarr-secret.yaml`           | `media/radarr-secret`            | `RADARR__AUTH__APIKEY`                                                                                                 | radarr HelmRelease (env)              | None. Update Prowlarr and homepage consumers of the key                                                                              | apps  |
+| `apps/media/sonarr/sonarr-secret.yaml`           | `media/sonarr-secret`            | `SONARR__AUTH__APIKEY`                                                                                                 | sonarr HelmRelease (env)              | None. Update Prowlarr and homepage consumers of the key                                                                              | apps  |
+| `apps/media/sabnzbd/sabnzbd-secret.yaml`         | `media/sabnzbd-secret`           | `SABNZBD__API_KEY`, `SABNZBD__NZB_KEY`                                                                                 | sabnzbd HelmRelease (env)             | None. Update Radarr, Sonarr and homepage consumers of the key                                                                        | apps  |
+| `apps/media/qbittorrent/qbittorrent-secret.yaml` | `media/qbittorrent-secret`       | `OPENVPN_USER`, `OPENVPN_PASSWORD`, `WIREGUARD_PRIVATE_KEY`                                                            | qbittorrent HelmRelease (VPN sidecar) | VPN provider console: new credentials and a new WireGuard key pair                                                                   | apps  |
+| `apps/unifi/unifi-secret.yaml`                   | `unifi/unifi-secret`             | `MONGO_PASS`                                                                                                           | unifi HelmRelease                     | Change the MongoDB user password with mongosh before the new value syncs                                                             | apps  |
 
 ### Wave 3: Apps with provider credentials
 
@@ -124,16 +133,16 @@ Low-risk apps go first and the platform goes last, so a mistake in the process c
 | `monitoring/prometheus/alertmanager-slack-secret.yaml`           | `monitoring/alertmanager-slack`           | `webhook_url`                                                          | Alertmanager slack receiver                      | New incoming webhook in the Slack app, delete the old one                                                | data            |
 | `monitoring/prometheus/grafana-oidc-secret.yaml`                 | `monitoring/grafana-oidc-secret`          | `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET`                                  | Grafana instance (env)                           | Needs a new Authelia client hash (see OIDC pairs)                                                        | data            |
 | `monitoring/prometheus/grafana-secret.yaml`                      | `monitoring/grafana-admin-credentials`    | `admin-user`, `admin-password`                                         | Grafana instance (env)                           | Grafana keeps the admin password in its database. Reset it with `grafana cli admin reset-admin-password` | data            |
-| `apps/hermes/volsync-secret.yaml`                                | `hermes/volsync-secret`                   | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                   | volsync component (Kopia mover)                  | Kopia repository password change or a new repository (see Kopia)                                         | backup          |
-| `apps/home-assistant/volsync-secret.yaml`                        | `home-assistant/volsync-secret`           | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                   | volsync component (Kopia mover)                  | As above                                                                                                 | backup          |
-| `apps/media/volsync-secret.yaml`                                 | `media/volsync-secret`                    | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                   | volsync component (Kopia mover)                  | As above                                                                                                 | backup          |
-| `apps/unifi/volsync-secret.yaml`                                 | `unifi/volsync-secret`                    | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                   | volsync component (Kopia mover)                  | As above                                                                                                 | backup          |
-| `security/authelia/volsync-secret.yaml`                          | `authelia/volsync-secret`                 | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                   | volsync component (Kopia mover)                  | As above                                                                                                 | backup          |
 
 ### Wave 5: Platform
 
 | File (under `apps/production/`)                          | Secret                                       | Keys                                                                                                                                                                                | Consumer                                      | Manual rotation step                                                                                                       | Store    |
 | -------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `apps/hermes/volsync-secret.yaml`                        | `hermes/volsync-secret`                      | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                                                                                                                                | volsync component (Kopia mover)               | Shared repository: see Kopia repository password. Update this Secret in the same step                                      | backup   |
+| `apps/home-assistant/volsync-secret.yaml`                | `home-assistant/volsync-secret`              | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                                                                                                                                | volsync component (Kopia mover)               | Shared repository: see Kopia repository password. Update this Secret in the same step                                      | backup   |
+| `apps/media/volsync-secret.yaml`                         | `media/volsync-secret`                       | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                                                                                                                                | volsync component (Kopia mover)               | Shared repository: see Kopia repository password. Update this Secret in the same step                                      | backup   |
+| `apps/unifi/volsync-secret.yaml`                         | `unifi/volsync-secret`                       | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                                                                                                                                | volsync component (Kopia mover)               | Shared repository: see Kopia repository password. Update this Secret in the same step                                      | backup   |
+| `security/authelia/volsync-secret.yaml`                  | `authelia/volsync-secret`                    | `KOPIA_REPOSITORY`, `KOPIA_PASSWORD`                                                                                                                                                | volsync component (Kopia mover)               | Shared repository: see Kopia repository password. Update this Secret in the same step                                      | backup   |
 | `core/pull-secrets/docker-hub.yaml`                      | `default/docker-hub-pull-secret`             | `.dockerconfigjson`                                                                                                                                                                 | Pull secret for the default namespace         | New Docker Hub access token, revoke the old one                                                                            | apps     |
 | `core/flux-notifications/slack-webhook-secret.yaml`      | `flux-system/slack-webhook`                  | `address`                                                                                                                                                                           | Flux notification Provider                    | New incoming webhook in the Slack app, delete the old one                                                                  | platform |
 | `core/cloudflared/cloudflared-lewelly-secret.sops.yaml`  | `cloudflared/cloudflared-lewelly-token`      | `TUNNEL_TOKEN`                                                                                                                                                                      | cloudflared-lewelly                           | Roll the tunnel token in the Cloudflare Zero Trust dashboard                                                               | platform |
@@ -157,9 +166,7 @@ Low-risk apps go first and the platform goes last, so a mistake in the process c
 Nearly every secret needs an action at a provider or inside a database.
 The ones that need care beyond "issue a new credential":
 
-- Kopia repository passwords (5 files).
-  Confirm whether the repository password can be changed in place.
-  If not, the move means a new repository and fresh snapshots, and the old repository is deleted once the new one has a good snapshot.
+- Kopia repository password (5 files): one shared repository, see below.
 - `rook-ceph-mon`: `fsid` and `mon-secret` identify the Ceph cluster and cannot be rotated.
   Only the client and admin keys rotate, so the ciphertext of the identifiers stays harvestable.
   Treat them as identifiers and accept the residual exposure, or rebuild the cluster.
@@ -170,6 +177,20 @@ The ones that need care beyond "issue a new credential":
 - `unifi-secret`: the MongoDB user password is changed inside MongoDB first.
 - Grafana admin password lives in Grafana's database, so changing the env var alone does nothing.
 - Cloudflare, GitHub, Slack, Pushover, Tailscale, Docker Hub, TrueNAS, Technitium and VPN credentials are issued in their consoles.
+
+### Kopia repository password
+
+`KOPIA_PASSWORD` is the encryption key of the one shared Kopia repository, so it cannot be rotated per app.
+The five `volsync-secret` files hold the same `KOPIA_REPOSITORY` and `KOPIA_PASSWORD`.
+They move together in wave 5, as one Bitwarden item pair in `cluster-backup` feeding five `ExternalSecret`s.
+
+1. Pause the VolSync `ReplicationSource`s so no mover runs mid-change.
+2. Run `kopia repository change-password` once against the shared repository.
+3. Update the `KOPIA_PASSWORD` item in Bitwarden.
+4. Wait for all five ExternalSecrets to sync, then resume the sources.
+5. Run a test snapshot and a restore from one app.
+
+Until step 3 completes every app must keep the old password, so do not move the five files one at a time.
 
 ### OIDC pairs
 

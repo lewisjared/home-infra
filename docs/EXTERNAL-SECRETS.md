@@ -30,18 +30,24 @@ because an empty value would be reconciled by both controllers.
 
 ## Stores
 
-`apps/production/security/external-secrets-stores/cluster-secret-stores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project.
+`apps/production/security/external-secrets-stores/clustersecretstores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project.
 The `external-secrets-stores` Kustomization applies it after `external-secrets` is healthy, because the HelmRelease installs the CRD:
 
-| Store                        | Bootstrap Secret in `external-secrets` |
-| ---------------------------- | -------------------------------------- |
-| `bitwarden-cluster-platform` | `bitwarden-cluster-platform-auth`      |
-| `bitwarden-cluster-data`     | `bitwarden-cluster-data-auth`          |
-| `bitwarden-cluster-db-roles` | `bitwarden-cluster-db-roles-auth`      |
-| `bitwarden-cluster-backup`   | `bitwarden-cluster-backup-auth`        |
-| `bitwarden-cluster-apps`     | `bitwarden-cluster-apps-auth`          |
-| `bitwarden-hermes-ops`       | `bitwarden-hermes-ops-auth`            |
-| `bitwarden-hermes-build`     | `bitwarden-hermes-build-auth`          |
+| Store              | Bootstrap Secret in `external-secrets` |
+| ------------------ | -------------------------------------- |
+| `cluster-platform` | `cluster-platform-auth`                |
+| `cluster-data`     | `cluster-data-auth`                    |
+| `cluster-db-roles` | `cluster-db-roles-auth`                |
+| `cluster-backup`   | `cluster-backup-auth`                  |
+| `cluster-apps`     | `cluster-apps-auth`                    |
+| `hermes-ops`       | `hermes-ops-auth`                      |
+| `hermes-build`     | `hermes-build-auth`                    |
+
+Store names are exactly the tier names.
+Each store reads its token from the Secret `<store>-auth` in `external-secrets`, key `token`.
+Name ExternalSecret manifests `*externalsecret*.yaml` and store manifests `*secretstore*.yaml` so CODEOWNERS matches them.
+An `ExternalSecret` may set `remoteRef.key` to an item name instead of a UUID.
+The provider then looks the name up in the store's `projectID`, so names must be unique within each project.
 
 The namespaces each store serves are in `spec.conditions` and are listed in `docs/secrets-migration.md`.
 The `projectID` values are `REPLACE_WITH_*_PROJECT_UUID` placeholders until the projects exist.
@@ -71,7 +77,7 @@ The token is never committed, even encrypted.
      read -rs -p "Bitwarden ${STORE} access token: " token || exit 1
      printf '\n' >&2
      [[ -n "$token" ]] || exit 1
-     printf '%s' "$token" | kubectl -n external-secrets create secret generic "bitwarden-${STORE}-auth" \
+     printf '%s' "$token" | kubectl -n external-secrets create secret generic "${STORE}-auth" \
        --from-file=token=/dev/stdin
    )
    ```
@@ -79,7 +85,7 @@ The token is never committed, even encrypted.
 5. Check the store.
 
    ```sh
-   kubectl wait clustersecretstore/bitwarden-cluster-platform --for=condition=Ready --timeout=2m
+   kubectl wait clustersecretstore/cluster-platform --for=condition=Ready --timeout=2m
    ```
 
 To rotate a token, issue a new one on the same machine account, delete and recreate the Secret with the steps above, then revoke the old token.
