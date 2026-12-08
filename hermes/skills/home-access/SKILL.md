@@ -17,13 +17,13 @@ Use live changes only to diagnose or to recover, then open the PR that makes the
 
 Credentials come from the Bitwarden project `hermes-ops`, loaded into the environment at startup.
 
-| Target | Credential | Use |
-| --- | --- | --- |
-| mole (TrueNAS) | API key, SSH key | API for datasets and shares, SSH for shell work |
-| Proxmox nodes | `miso@pve` API token, SSH key | API for VMs and storage, SSH for node work |
-| Technitium | API token | DNS records and zones |
-| Talos | `os:admin` talosconfig | `talosctl` against the nodes |
-| SOPS | age key | `sops` edit and decrypt of repository secrets |
+| Target         | Credential                    | Use                                             |
+| -------------- | ----------------------------- | ----------------------------------------------- |
+| mole (TrueNAS) | API key, SSH key              | API for datasets and shares, SSH for shell work |
+| Proxmox nodes  | `miso@pve` API token, SSH key | API for VMs and storage, SSH for node work      |
+| Technitium     | API token                     | DNS records and zones                           |
+| Talos          | `os:admin` talosconfig        | `talosctl` against the nodes                    |
+| SOPS           | age key                       | `sops` edit and decrypt of repository secrets   |
 
 Read the secret names from the environment. Never print their values.
 

@@ -202,13 +202,15 @@ spec:
               - path: /vault
                 subPath: second-brain/wiki
       # Versioned skills from hermes/skills/, one ConfigMap each so Hermes sees <dir>/<skill>/SKILL.md.
+      # subPath mounts avoid duplicate scans of the ..data dirs and do not live-update, so Reloader restarts the pod.
       skill-home-access:
         type: configMap
         name: hermes-skill-home-access
         advancedMounts:
           main:
             main:
-              - path: /opt/skills/home-access
+              - path: /opt/skills/home-access/SKILL.md
+                subPath: SKILL.md
                 readOnly: true
       skill-merge-policy:
         type: configMap
@@ -216,7 +218,8 @@ spec:
         advancedMounts:
           main:
             main:
-              - path: /opt/skills/merge-policy
+              - path: /opt/skills/merge-policy/SKILL.md
+                subPath: SKILL.md
                 readOnly: true
       skill-kanban-relay:
         type: configMap
@@ -224,7 +227,8 @@ spec:
         advancedMounts:
           main:
             main:
-              - path: /opt/skills/kanban-relay
+              - path: /opt/skills/kanban-relay/SKILL.md
+                subPath: SKILL.md
                 readOnly: true
       syncthing-state:
         type: persistentVolumeClaim
