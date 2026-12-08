@@ -199,10 +199,10 @@ touch "$DONE_FILE"
 REPO="lewisjared/home-infra"
 BW_URL="${BW_URL:-https://vault.bitwarden.com}"
 OLD_PROJECT_DEFAULT="1b86225f-e147-4c16-9383-b47500348d9b"
-# ClusterSecretStores are bitwarden-<tier>, with bootstrap Secrets bitwarden-<tier>-auth (PR #456).
+# ClusterSecretStores are named <tier>, with bootstrap Secrets <tier>-auth (PR #456).
 # The key is `token`, as in docs/EXTERNAL-SECRETS.md.
-MISO_AUTH_SECRET="${MISO_AUTH_SECRET:-bitwarden-hermes-ops-auth}"
-BUILD_AUTH_SECRET="${BUILD_AUTH_SECRET:-bitwarden-hermes-build-auth}"
+MISO_AUTH_SECRET="${MISO_AUTH_SECRET:-hermes-ops-auth}"
+BUILD_AUTH_SECRET="${BUILD_AUTH_SECRET:-hermes-build-auth}"
 CLUSTER_TIERS="platform data apps backup db-roles"
 KUBE_CONTEXT="${KUBE_CONTEXT:-home-prod}"
 PVE_HOSTS="churro:10.10.10.10 mole-proxmox:10.10.10.11 taco:10.10.10.12 nacho:10.10.10.13 tamale:10.10.10.14"
@@ -442,8 +442,8 @@ s_tokens() {
   store BWS_ACCESS_TOKEN "$BUILD_TOKEN" "$PROJECT_BUILD" || return 1
 
   say "Bootstrap Secrets go into the external-secrets namespace of context $KUBE_CONTEXT, out of band and never into git:"
-  say "  $MISO_AUTH_SECRET   for the ClusterSecretStore bitwarden-hermes-ops"
-  say "  $BUILD_AUTH_SECRET  for the ClusterSecretStore bitwarden-hermes-build"
+  say "  $MISO_AUTH_SECRET   for the ClusterSecretStore hermes-ops"
+  say "  $BUILD_AUTH_SECRET  for the ClusterSecretStore hermes-build"
   note "The stores come from PR #456. Set MISO_AUTH_SECRET or BUILD_AUTH_SECRET if its Secret names differ."
   kubectl --context "$KUBE_CONTEXT" get namespace external-secrets >/dev/null 2>&1 ||
     { warn "namespace external-secrets not found in $KUBE_CONTEXT: merge the ESO PR first"; return 1; }
@@ -459,13 +459,13 @@ s_cluster_stores() {
   need bws kubectl || return 1
   load_ids
   local name var id secret tok
-  say "One bootstrap Secret per cluster store: bitwarden-cluster-<tier>-auth, from a machine account with read on that tier's project."
+  say "One bootstrap Secret per cluster store: cluster-<tier>-auth, from a machine account with read on that tier's project."
   for name in $CLUSTER_TIERS; do
     var=$(cvar "$name")
     id="${!var}"
-    secret="bitwarden-cluster-$name-auth"
+    secret="cluster-$name-auth"
     [[ -n "$id" ]] || { warn "project cluster-$name is unknown, so it is skipped"; continue; }
-    confirm "Bootstrap $secret for the store bitwarden-cluster-$name?" || continue
+    confirm "Bootstrap $secret for the store cluster-$name?" || continue
     ask_secret tok "Paste the access token for cluster-$name:"
     [[ "$tok" =~ ^[A-Za-z0-9._:=+/-]+$ ]] || { warn "empty token or unexpected characters"; continue; }
     can_read "$tok" "$id" || { warn "that token cannot read cluster-$name"; continue; }
