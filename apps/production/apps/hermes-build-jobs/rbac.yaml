@@ -1,0 +1,39 @@
+---
+# Jobs get no ServiceAccount token, so a test cannot reach the Kube API.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: hermes-build-jobs
+automountServiceAccountToken: false
+---
+# No secrets and no pods/exec, so Build can run and read tests but not enter them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hermes-build-jobs
+  namespace: hermes-build-jobs
+rules:
+  - apiGroups: [""]
+    resources: [pods, configmaps]
+    verbs: [create, get, list, watch, delete]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [create, get, list, watch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hermes-build-jobs
+  namespace: hermes-build-jobs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: hermes-build-jobs
+subjects:
+  - kind: ServiceAccount
+    name: hermes-build
+    namespace: hermes-build

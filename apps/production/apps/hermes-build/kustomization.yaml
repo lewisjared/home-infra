@@ -1,0 +1,13 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hermes-build
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - priorityclass.yaml
+  - httproute.yaml
+  - network-policy.yaml
+  - kubeconfig.yaml
+  - helmrelease.yaml
+  - externalsecrets.yaml

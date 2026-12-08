@@ -1,0 +1,10 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# No namespace transformer: the RoleBinding subject lives in hermes-build.
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - limits.yaml
+  - network-policy.yaml
+  - priority-policy.yaml
