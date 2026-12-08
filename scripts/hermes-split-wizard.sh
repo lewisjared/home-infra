@@ -186,7 +186,7 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 # shellcheck disable=SC2154 # ask and ask_secret assign through printf -v
 
-TOTAL_STAGES=13
+TOTAL_STAGES=14
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hermes-split-wizard"
@@ -201,7 +201,7 @@ BW_URL="${BW_URL:-https://vault.bitwarden.com}"
 OLD_PROJECT_DEFAULT="1b86225f-e147-4c16-9383-b47500348d9b"
 BUILD_SECRET="apps/production/apps/hermes-build/hermes-build-secret.sops.yaml"
 MISO_SECRET="apps/production/apps/hermes/hermes-secret.yaml"
-PVE_HOSTS="churro:10.10.10.10 mole:10.10.10.11 taco:10.10.10.12 nacho:10.10.10.13 tamale:10.10.10.14"
+PVE_HOSTS="churro:10.10.10.10 mole-proxmox:10.10.10.11 taco:10.10.10.12 nacho:10.10.10.13 tamale:10.10.10.14"
 TECHNITIUM_HOSTS="technitium-1:10.10.20.71 technitium-2:10.10.20.72"
 SHARED_RE='^(HINDSIGHT_.*|EXA_.*|(OPENAI|ANTHROPIC|OPENROUTER|GEMINI|GOOGLE|MISTRAL|XAI|GROQ|DEEPSEEK|ZAI|KIMI|MINIMAX)_.*(KEY|TOKEN))$'
 
@@ -249,7 +249,7 @@ need() {
 
 load_ids() {
   local k v
-  for k in PROJECT_OLD PROJECT_OPS PROJECT_BUILD PROJECT_SHARED PROJECT_MAC; do
+  for k in PROJECT_OLD PROJECT_OPS PROJECT_BUILD PROJECT_SHARED PROJECT_MAC EXTRA_SHARED; do
     v=$(_existing "$k" || true)
     printf -v "$k" '%s' "$v"
   done
@@ -335,7 +335,7 @@ s_projects() {
   say "All five projects are readable by the provisioner."
 }
 
-# ── stage 2: move existing secrets ────────────────────────────────────────
+# ── stage 2: copy existing secrets ────────────────────────────────────────
 
 dest_for() {
   if [[ "$1" =~ $SHARED_RE ]] || [[ " $EXTRA_SHARED " == *" $1 "* ]]; then
@@ -345,34 +345,38 @@ dest_for() {
   fi
 }
 
-s_move() {
+s_copy() {
   need bws jq || return 1
   need_admin || return 1
   load_ids
-  local listing id name dest target failed=0
-  listing=$(bwsa secret list "$PROJECT_OLD" | jq -r '.[] | [.id, .key] | @tsv') || return 1
-  if [[ -z "$listing" ]]; then
-    say "The old project is empty, so everything has moved."
-    return 0
-  fi
-  warn "The running Miso reads the old project. Moved secrets vanish for it until the new token (stage 3) is merged and reconciled."
+  local secrets n i key dest target existing failed=0
+  secrets=$(bwsa secret list "$PROJECT_OLD") || return 1
+  n=$(jq length <<< "$secrets")
+  [[ "$n" -gt 0 ]] || { say "The old project is empty."; return 0; }
   say "Hindsight, Exa and model keys go to hermes-shared, the rest to hermes-ops."
+  say "This copies. The old project stays intact, so the running Miso keeps working until stage 3 has rolled out."
   printf '  Extra names for hermes-shared, space separated (Enter for none): '
   read -r EXTRA_SHARED || true
-  while IFS=$'\t' read -r id name; do
-    printf '    %-36s → hermes-%s\n' "$name" "$(dest_for "$name")"
-  done <<< "$listing"
-  confirm "Move these secrets?" || return 1
-  while IFS=$'\t' read -r id name; do
-    dest=$(dest_for "$name")
+  write_env EXTRA_SHARED "$EXTRA_SHARED"
+  for ((i = 0; i < n; i++)); do
+    key=$(jq -r ".[$i].key" <<< "$secrets")
+    printf '    %-36s → hermes-%s\n' "$key" "$(dest_for "$key")"
+  done
+  confirm "Copy these secrets?" || return 1
+  for ((i = 0; i < n; i++)); do
+    key=$(jq -r ".[$i].key" <<< "$secrets")
+    dest=$(dest_for "$key")
     if [[ "$dest" == shared ]]; then target="$PROJECT_SHARED"; else target="$PROJECT_OPS"; fi
-    if bwsa secret edit "$id" --project-id "$target" >/dev/null; then
-      printf '  %s✓ moved%s %s\n' "$GREEN" "$RESET" "$name"
+    existing=$(bwsa secret list "$target" | jq -r --arg k "$key" '.[] | select(.key == $k) | .id' | head -n1)
+    if [[ -n "$existing" ]]; then
+      printf '  %s•%s %s is already in hermes-%s\n' "$BLUE" "$RESET" "$key" "$dest"
+    elif bwsa secret create "$key" "$(jq -r ".[$i].value" <<< "$secrets")" "$target" --note "$(jq -r ".[$i].note // \"\"" <<< "$secrets")" >/dev/null; then
+      printf '  %s✓ copied%s %s\n' "$GREEN" "$RESET" "$key"
     else
-      warn "failed to move $name"
+      warn "failed to copy $key"
       failed=1
     fi
-  done <<< "$listing"
+  done
   return "$failed"
 }
 
@@ -418,7 +422,8 @@ SH
   rm -f "$editor"
   sops decrypt "$MISO_SECRET" | grep -q 'BWS_ACCESS_TOKEN' || return 1
   say "Updated $MISO_SECRET."
-  say "Commit both files on a branch and open a PR. The old Miso token can be revoked once it has rolled out."
+  say "Commit both files on a branch and open a PR."
+  say "Once it has reconciled, check that Miso reads from hermes-ops, then run the delete-old-copies stage."
 }
 
 # ── stage 4: GitHub App ───────────────────────────────────────────────────
@@ -439,7 +444,7 @@ s_github_app() {
   need_admin || return 1
   load_ids
   local name="${GH_APP_NAME:-lewisjared-hermes-agents}" jwt code
-  say "The agents push and merge as a GitHub App, not as you."
+  say "The agents push and merge as a GitHub App, not as you. Miso and Build both read it from hermes-shared."
   open_url "https://github.com/settings/apps/new?name=$name&url=https://github.com/$REPO&public=false&webhook_active=false&metadata=read&contents=write&pull_requests=write&actions=write&issues=write"
   step "The form is prefilled: contents, pull requests, actions and issues read/write, no webhook."
   step "Check the name is free (set GH_APP_NAME to change it), then Create GitHub App."
@@ -457,9 +462,9 @@ s_github_app() {
   say "GitHub accepts the key and the installation."
   write_env GITHUB_APP_ID "$GITHUB_APP_ID"
   write_env GITHUB_APP_INSTALLATION_ID "$GITHUB_APP_INSTALLATION_ID"
-  store GITHUB_APP_ID "$GITHUB_APP_ID" "$PROJECT_BUILD" || return 1
-  store GITHUB_APP_INSTALLATION_ID "$GITHUB_APP_INSTALLATION_ID" "$PROJECT_BUILD" || return 1
-  store GITHUB_APP_PRIVATE_KEY "$(cat "$GITHUB_APP_PEM")" "$PROJECT_BUILD" || return 1
+  store GITHUB_APP_ID "$GITHUB_APP_ID" "$PROJECT_SHARED" || return 1
+  store GITHUB_APP_INSTALLATION_ID "$GITHUB_APP_INSTALLATION_ID" "$PROJECT_SHARED" || return 1
+  store GITHUB_APP_PRIVATE_KEY "$(cat "$GITHUB_APP_PEM")" "$PROJECT_SHARED" || return 1
   if confirm "Delete the local .pem now that Bitwarden holds it?"; then rm -f "$GITHUB_APP_PEM"; fi
 }
 
@@ -519,7 +524,7 @@ s_telegram() {
   ask TELEGRAM_BUILD_USER "Your Telegram user ID (Enter to skip):"
   if [[ -n "$TELEGRAM_BUILD_USER" ]]; then
     store TELEGRAM_ALLOWED_USERS "$TELEGRAM_BUILD_USER" "$PROJECT_BUILD" || return 1
-    note "Check the variable name against what the Build gateway reads: TELEGRAM_ALLOWED_USERS is assumed."
+    note "TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_USERS are the names the running gateway reads."
   fi
 }
 
@@ -552,9 +557,10 @@ s_ssh() {
   say "  $(cat "$pub")"
   command -v pbcopy >/dev/null 2>&1 && { pbcopy < "$pub"; note "copied to the clipboard"; }
 
-  say "Proxmox nodes and the Technitium LXCs: installed with ssh-copy-id through your own key."
+  say "Proxmox nodes (including mole-proxmox, the Proxmox side of mole) and the Technitium LXCs: ssh-copy-id through your own key."
   note "Proxmox shares /root/.ssh/authorized_keys across the cluster, so one node may be enough."
-  note "Technitium root keys are managed by tf/technitium.tf (technitium_ssh_public_keys): add this key there in a follow-up PR."
+  warn "Technitium keys: tf/technitium.tf technitium_ssh_public_keys is the durable path."
+  warn "A key added with ssh-copy-id is dropped on the next tofu apply, until the follow-up PR adds it there."
   for entry in $PVE_HOSTS $TECHNITIUM_HOSTS; do
     name="${entry%%:*}"
     ip="${entry#*:}"
@@ -571,7 +577,7 @@ s_ssh() {
     fi
   done
 
-  say "mole (TrueNAS) is manual because the UI replaces the whole key list."
+  say "TrueNAS on mole (10.10.20.20) is manual because the UI replaces the whole key list."
   open_url "https://10.10.20.20/ui/credentials/users"
   step "Local Users → root (or a dedicated user) → Edit → Authorized Keys: append the public key above."
   step "System → Services: SSH must be running, with root login by key allowed."
@@ -579,7 +585,7 @@ s_ssh() {
   if ssh_probe "$key" 10.10.20.20; then
     say "mole accepts the key."
   else
-    warn "mole refuses the key as root (a dedicated user is not probed)"
+    warn "TrueNAS on mole refuses the key as root (a dedicated user is not probed)"
   fi
   rm -rf "$dir"
 }
@@ -591,7 +597,7 @@ s_truenas() {
   need_admin || return 1
   load_ids
   local code
-  ask TRUENAS_HOST "TrueNAS address (mole):"
+  ask TRUENAS_HOST "TrueNAS on mole, address [10.10.20.20]:"
   [[ -n "$TRUENAS_HOST" ]] || TRUENAS_HOST=10.10.20.20
   write_env TRUENAS_HOST "$TRUENAS_HOST"
   open_url "https://$TRUENAS_HOST/ui/apikeys"
@@ -707,12 +713,43 @@ s_age() {
   note ".sops.yaml is PGP only today. The follow-up adds this recipient and runs sops updatekeys."
 }
 
-# ── stage 13: clean-up ────────────────────────────────────────────────────
+# ── stage 13: delete old copies ───────────────────────────────────────────
+
+s_delete_old() {
+  need bws jq || return 1
+  need_admin || return 1
+  load_ids
+  local secrets n i key dest target copy ids="" names=""
+  warn "Only run this after the new Miso token has reconciled and Miso reads from hermes-ops."
+  confirm "Has that been confirmed (for example hermes-ops secrets resolve in the Miso pod)?" || return 1
+  secrets=$(bwsa secret list "$PROJECT_OLD") || return 1
+  n=$(jq length <<< "$secrets")
+  for ((i = 0; i < n; i++)); do
+    key=$(jq -r ".[$i].key" <<< "$secrets")
+    dest=$(dest_for "$key")
+    if [[ "$dest" == shared ]]; then target="$PROJECT_SHARED"; else target="$PROJECT_OPS"; fi
+    copy=$(bws_get "$key" "$target")
+    if [[ -n "$copy" && "$copy" == "$(jq -r ".[$i].value" <<< "$secrets")" ]]; then
+      ids="$ids $(jq -r ".[$i].id" <<< "$secrets")"
+      names="$names $key"
+    else
+      warn "$key has no identical copy in hermes-$dest, so it stays"
+    fi
+  done
+  [[ -n "$ids" ]] || { say "Nothing to delete."; return 0; }
+  say "Identical copies exist for:$names"
+  confirm "Delete these from the old project? This cannot be undone." || return 1
+  # shellcheck disable=SC2086 # IDs contain no whitespace
+  bwsa secret delete $ids >/dev/null || return 1
+  say "Deleted."
+}
+
+# ── stage 14: clean-up ────────────────────────────────────────────────────
 
 s_cleanup() {
   say "Left for you to do:"
   step "Commit $BUILD_SECRET and $MISO_SECRET on a branch and open a PR."
-  step "After that rolls out, revoke Miso's old access token in Bitwarden."
+  step "Revoke Miso's old access token in Bitwarden, after the delete-old-copies stage."
   step "Delete the hermes-provisioner machine account, or at least its access token."
   step "Append the Miso public key to technitium_ssh_public_keys in tf/technitium.tf."
   step "Open the .sops.yaml PR with the age recipient from stage 12."
@@ -726,7 +763,7 @@ load_ids
 banner "Hermes split: owner setup"
 
 run "Bitwarden: projects and machine accounts" projects s_projects
-run "Bitwarden: move existing secrets" move s_move
+run "Bitwarden: copy existing secrets" copy s_copy
 run "SOPS: machine-account tokens" sops_tokens s_sops_tokens
 run "GitHub App for the agents" github_app s_github_app
 run "GitHub: branch ruleset" ruleset s_ruleset
@@ -737,6 +774,7 @@ run "Proxmox: miso@pve token" proxmox s_proxmox
 run "Technitium API token" technitium s_technitium
 run "Talos: os:admin config" talos s_talos
 run "age key for SOPS" age s_age
+run "Bitwarden: delete old copies" delete_old s_delete_old
 run "Clean-up" cleanup s_cleanup
 
 finish
