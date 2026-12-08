@@ -23,9 +23,7 @@ spec:
     keepHistory: false
   values:
     defaultPodOptions:
-      # The agent runs with a diagnostic ServiceAccount so it can inspect the
-      # whole cluster and use kubectl-style debug subresources.
-      # The RBAC is deliberately short of cluster-admin and does not grant Secret reads.
+      # Miso runs as cluster-admin, so the ServiceAccount token must be mounted.
       automountServiceAccountToken: true
       # The image runs s6-overlay's /init as PID 1, which starts as root to
       # remap the internal `hermes` user to HERMES_UID/HERMES_GID and chown /opt/data,
