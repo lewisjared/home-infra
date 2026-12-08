@@ -7,4 +7,4 @@ spec:
   type: github
   address: https://github.com/lewisjared/vela
   secretRef:
-    name: vela-preview-github-token
+    name: vela-preview-github-token-runtime
