@@ -35,6 +35,30 @@ spec:
         - protocol: TCP
           port: 8642
 ---
+# Allow the Build gateway to reach the peer API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-hermes-build-peer-ingress
+  namespace: hermes
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: hermes
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes-build
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: hermes-build
+      ports:
+        - protocol: TCP
+          port: 8642
+---
 # Allow Alertmanager to post alerts to the Hermes webhook adapter.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

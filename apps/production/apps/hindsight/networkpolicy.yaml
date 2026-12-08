@@ -28,6 +28,12 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: hermes
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes-build
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: hermes-build
       ports:
         - port: 8888
           protocol: TCP
