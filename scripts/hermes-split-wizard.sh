@@ -186,7 +186,7 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 # shellcheck disable=SC2154 # ask and ask_secret assign through printf -v
 
-TOTAL_STAGES=13
+TOTAL_STAGES=14
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hermes-split-wizard"
@@ -199,10 +199,11 @@ touch "$DONE_FILE"
 REPO="lewisjared/home-infra"
 BW_URL="${BW_URL:-https://vault.bitwarden.com}"
 OLD_PROJECT_DEFAULT="1b86225f-e147-4c16-9383-b47500348d9b"
-# Bootstrap Secrets for the ClusterSecretStores hermes-ops and hermes-build (feat/eso-cluster-wide).
-# The Secret names must match what those stores reference. Key is `token`, as in docs/EXTERNAL-SECRETS.md.
-MISO_AUTH_SECRET="${MISO_AUTH_SECRET:-hermes-ops-auth}"
-BUILD_AUTH_SECRET="${BUILD_AUTH_SECRET:-hermes-build-auth}"
+# ClusterSecretStores are bitwarden-<tier>, with bootstrap Secrets bitwarden-<tier>-auth (PR #456).
+# The key is `token`, as in docs/EXTERNAL-SECRETS.md.
+MISO_AUTH_SECRET="${MISO_AUTH_SECRET:-bitwarden-hermes-ops-auth}"
+BUILD_AUTH_SECRET="${BUILD_AUTH_SECRET:-bitwarden-hermes-build-auth}"
+CLUSTER_TIERS="platform data apps backup db-roles"
 KUBE_CONTEXT="${KUBE_CONTEXT:-home-prod}"
 PVE_HOSTS="churro:10.10.10.10 mole-proxmox:10.10.10.11 taco:10.10.10.12 nacho:10.10.10.13 tamale:10.10.10.14"
 TECHNITIUM_HOSTS="technitium-1:10.10.20.71 technitium-2:10.10.20.72"
@@ -252,11 +253,14 @@ need() {
 
 load_ids() {
   local k v
-  for k in PROJECT_OLD PROJECT_OPS PROJECT_BUILD PROJECT_SHARED PROJECT_MAC PROJECT_CLUSTER_PLATFORM PROJECT_CLUSTER_DATA PROJECT_CLUSTER_APPS EXTRA_SHARED; do
+  for k in PROJECT_OLD PROJECT_OPS PROJECT_BUILD PROJECT_SHARED PROJECT_MAC PROJECT_CLUSTER_PLATFORM PROJECT_CLUSTER_DATA PROJECT_CLUSTER_APPS PROJECT_CLUSTER_BACKUP PROJECT_CLUSTER_DB_ROLES EXTRA_SHARED; do
     v=$(_existing "$k" || true)
     printf -v "$k" '%s' "$v"
   done
 }
+
+# cvar TIER: the ID variable of a cluster project, such as db-roles → PROJECT_CLUSTER_DB_ROLES.
+cvar() { printf 'PROJECT_CLUSTER_%s' "$(printf '%s' "$1" | tr '[:lower:]-' '[:upper:]_')"; }
 
 bwsa() { BWS_ACCESS_TOKEN="$PROVISIONER_TOKEN" bws "$@"; }
 
@@ -314,15 +318,16 @@ s_projects() {
   open_url "$BW_URL/#/sm"
   step "Projects → New project, four times: hermes-ops, hermes-build, hermes-shared, hermes-mac."
   step "Machine accounts → New, named hermes-provisioner."
-  step "Projects → also check that cluster-platform, cluster-data and cluster-apps exist (the ESO PR uses them). Create any that are missing."
-  step "Its Projects tab: add the four new projects, the three cluster projects and the existing one, each as 'Can read, write'."
+  step "Projects → also check that cluster-platform, cluster-data, cluster-apps, cluster-backup and cluster-db-roles exist (PR #456 uses them). Create any that are missing."
+  step "Its Projects tab: add the four new projects, the five cluster projects and the existing one, each as 'Can read, write'."
   step "Its Access tokens tab: create a token, copy it now (shown once)."
   pause "Done so far?"
   step "Machine accounts → New, three more, with these project grants:"
   say "    hermes-miso:   hermes-ops (read, write), hermes-shared (read),"
-  say "                   cluster-platform, cluster-data, cluster-apps (read, write: Miso creates and rotates app secrets)"
+  say "                   the five cluster-* projects (read, write: Miso creates and rotates app secrets)"
   say "    hermes-build:  hermes-build (read, write), hermes-shared (read)"
   say "    hermes-mac:    hermes-mac (read, write), hermes-shared (read)"
+  note "Optional: one more machine account per cluster-* project with read on just that project, for the ESO stores (stage 4)."
   note "Their tokens come in stage 3. hermes-mac's token is for the Mac and never enters this repo."
   pause "Machine accounts created?"
   need_admin || return 1
@@ -334,8 +339,8 @@ s_projects() {
     [[ -n "$id" ]] || { warn "project hermes-$name not visible to the provisioner"; return 1; }
     write_env "$var" "$id"
   done
-  for name in platform data apps; do
-    var="PROJECT_CLUSTER_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
+  for name in $CLUSTER_TIERS; do
+    var=$(cvar "$name")
     id=$(jq -r --arg n "cluster-$name" '.[] | select(.name == $n) | .id' <<< "$projects" | head -n1)
     if [[ -n "$id" ]]; then
       write_env "$var" "$id"
@@ -408,7 +413,7 @@ s_tokens() {
   need bws kubectl || return 1
   need_admin || return 1
   load_ids
-  local t v id
+  local t v id name
   ask_secret MISO_TOKEN "Paste the hermes-miso access token:"
   ask_secret BUILD_TOKEN "Paste the hermes-build access token:"
   for t in "$MISO_TOKEN" "$BUILD_TOKEN"; do
@@ -418,11 +423,12 @@ s_tokens() {
     warn "miso token cannot read ops and shared"
     return 1
   fi
-  for v in PROJECT_CLUSTER_PLATFORM PROJECT_CLUSTER_DATA PROJECT_CLUSTER_APPS; do
+  for name in $CLUSTER_TIERS; do
+    v=$(cvar "$name")
     id="${!v}"
     [[ -n "$id" ]] || continue
-    can_read "$MISO_TOKEN" "$id" || { warn "miso token cannot read ${v#PROJECT_}"; return 1; }
-    ! can_read "$BUILD_TOKEN" "$id" || { warn "build token can read ${v#PROJECT_}, so tighten its grants"; return 1; }
+    can_read "$MISO_TOKEN" "$id" || { warn "miso token cannot read cluster-$name"; return 1; }
+    ! can_read "$BUILD_TOKEN" "$id" || { warn "build token can read cluster-$name, so tighten its grants"; return 1; }
   done
   ! can_read "$MISO_TOKEN" "$PROJECT_BUILD" || { warn "miso token can read hermes-build, so tighten its grants"; return 1; }
   if ! can_read "$BUILD_TOKEN" "$PROJECT_BUILD" || ! can_read "$BUILD_TOKEN" "$PROJECT_SHARED"; then
@@ -436,9 +442,9 @@ s_tokens() {
   store BWS_ACCESS_TOKEN "$BUILD_TOKEN" "$PROJECT_BUILD" || return 1
 
   say "Bootstrap Secrets go into the external-secrets namespace of context $KUBE_CONTEXT, out of band and never into git:"
-  say "  $MISO_AUTH_SECRET   for the ClusterSecretStore hermes-ops"
-  say "  $BUILD_AUTH_SECRET  for the ClusterSecretStore hermes-build"
-  note "The stores come from feat/eso-cluster-wide. Set MISO_AUTH_SECRET or BUILD_AUTH_SECRET if its Secret names differ."
+  say "  $MISO_AUTH_SECRET   for the ClusterSecretStore bitwarden-hermes-ops"
+  say "  $BUILD_AUTH_SECRET  for the ClusterSecretStore bitwarden-hermes-build"
+  note "The stores come from PR #456. Set MISO_AUTH_SECRET or BUILD_AUTH_SECRET if its Secret names differ."
   kubectl --context "$KUBE_CONTEXT" get namespace external-secrets >/dev/null 2>&1 ||
     { warn "namespace external-secrets not found in $KUBE_CONTEXT: merge the ESO PR first"; return 1; }
   confirm "Create or replace both Secrets in $KUBE_CONTEXT?" || return 1
@@ -447,7 +453,32 @@ s_tokens() {
   say "Created. Recovery copies of both tokens belong in your Bitwarden Password Manager."
 }
 
-# ── stage 4: GitHub App ───────────────────────────────────────────────────
+# ── stage 4: cluster store tokens (optional) ──────────────────────────────
+
+s_cluster_stores() {
+  need bws kubectl || return 1
+  load_ids
+  local name var id secret tok
+  say "One bootstrap Secret per cluster store: bitwarden-cluster-<tier>-auth, from a machine account with read on that tier's project."
+  for name in $CLUSTER_TIERS; do
+    var=$(cvar "$name")
+    id="${!var}"
+    secret="bitwarden-cluster-$name-auth"
+    [[ -n "$id" ]] || { warn "project cluster-$name is unknown, so it is skipped"; continue; }
+    confirm "Bootstrap $secret for the store bitwarden-cluster-$name?" || continue
+    ask_secret tok "Paste the access token for cluster-$name:"
+    [[ "$tok" =~ ^[A-Za-z0-9._:=+/-]+$ ]] || { warn "empty token or unexpected characters"; continue; }
+    can_read "$tok" "$id" || { warn "that token cannot read cluster-$name"; continue; }
+    if bootstrap_secret "$secret" "$tok"; then
+      printf '  %s✓ created%s %s\n' "$GREEN" "$RESET" "$secret"
+    else
+      warn "could not create $secret"
+    fi
+  done
+  note "Keep a recovery copy of each token in your Bitwarden Password Manager."
+}
+
+# ── stage 5: GitHub App ───────────────────────────────────────────────────
 
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
@@ -508,7 +539,7 @@ rotate_github_token() {
   fi
 }
 
-# ── stage 5: branch ruleset ───────────────────────────────────────────────
+# ── stage 6: branch ruleset ───────────────────────────────────────────────
 
 s_ruleset() {
   need gh jq || return 1
@@ -545,7 +576,7 @@ s_ruleset() {
   gh api "repos/$REPO/rulesets" --jq '.[] | select(.name == "main-code-owner-review") | "  ✓ active: \(.name) (\(.enforcement))"'
 }
 
-# ── stage 6: Build's Telegram bot ─────────────────────────────────────────
+# ── stage 7: Build's Telegram bot ─────────────────────────────────────────
 
 s_telegram() {
   need bws jq curl || return 1
@@ -568,7 +599,7 @@ s_telegram() {
   fi
 }
 
-# ── stage 7: Miso's SSH key ───────────────────────────────────────────────
+# ── stage 8: Miso's SSH key ───────────────────────────────────────────────
 
 ssh_probe() {
   ssh -i "$1" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 \
@@ -630,7 +661,7 @@ s_ssh() {
   rm -rf "$dir"
 }
 
-# ── stage 8: TrueNAS API key ──────────────────────────────────────────────
+# ── stage 9: TrueNAS API key ──────────────────────────────────────────────
 
 s_truenas() {
   need bws curl || return 1
@@ -650,7 +681,7 @@ s_truenas() {
   store TRUENAS_API_KEY "$TRUENAS_KEY" "$PROJECT_OPS"
 }
 
-# ── stage 9: Proxmox miso@pve token ───────────────────────────────────────
+# ── stage 10: Proxmox miso@pve token ───────────────────────────────────────
 
 s_proxmox() {
   need bws jq curl ssh || return 1
@@ -680,7 +711,7 @@ s_proxmox() {
   store PROXMOX_API_TOKEN "miso@pve!hermes=$secret" "$PROJECT_OPS"
 }
 
-# ── stage 10: Technitium token ────────────────────────────────────────────
+# ── stage 11: Technitium token ────────────────────────────────────────────
 
 s_technitium() {
   need bws curl || return 1
@@ -703,7 +734,7 @@ s_technitium() {
   store TECHNITIUM_URL "$TECHNITIUM_URL" "$PROJECT_OPS"
 }
 
-# ── stage 11: Talos os:admin config ───────────────────────────────────────
+# ── stage 12: Talos os:admin config ───────────────────────────────────────
 
 s_talos() {
   need bws talosctl || return 1
@@ -729,7 +760,7 @@ s_talos() {
   return "$rc"
 }
 
-# ── stage 12: delete old copies ───────────────────────────────────────────
+# ── stage 13: delete old copies ───────────────────────────────────────────
 
 s_delete_old() {
   need bws jq || return 1
@@ -760,7 +791,7 @@ s_delete_old() {
   say "Deleted."
 }
 
-# ── stage 13: clean-up ────────────────────────────────────────────────────
+# ── stage 14: clean-up ────────────────────────────────────────────────────
 
 s_cleanup() {
   say "Left for you to do:"
@@ -780,6 +811,7 @@ banner "Hermes split: owner setup"
 run "Bitwarden: projects and machine accounts" projects s_projects
 run "Bitwarden: copy existing secrets" copy s_copy
 run "Gateway tokens and ESO bootstrap Secrets" tokens s_tokens
+run "ESO: cluster store tokens (optional)" cluster_stores s_cluster_stores
 run "GitHub App for the agents" github_app s_github_app
 run "GitHub: branch ruleset" ruleset s_ruleset
 run "Telegram: Build bot" telegram s_telegram
