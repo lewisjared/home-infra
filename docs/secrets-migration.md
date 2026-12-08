@@ -44,6 +44,7 @@ The boundary that stays is between the cluster and the two Hermes gateways, and 
 Keys both gateways need (Hindsight, Exa, model keys) and the Kopia repository credentials are copied into both hermes projects.
 A copy must be updated in every project when it rotates.
 
+The plan allows three machine accounts, so `cluster` and `hermes-ops` both use Miso's account (see `docs/EXTERNAL-SECRETS.md`).
 Each store reads its machine account token from a bootstrap Secret `<store>-auth` (key `token`) in `external-secrets`.
 These are created by hand and never committed (see `docs/EXTERNAL-SECRETS.md`).
 

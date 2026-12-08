@@ -275,9 +275,14 @@ load_ids() {
 
 bwsa() { BWS_ACCESS_TOKEN="$PROVISIONER_TOKEN" bws "$@"; }
 
+# The provisioner is the owner's laptop machine account, read and write on all three projects.
 need_admin() {
   [[ -n "${PROVISIONER_TOKEN:-}" ]] && return 0
-  ask_secret PROVISIONER_TOKEN "Paste the hermes-provisioner access token:"
+  if [[ -n "${BWS_ACCESS_TOKEN:-}" ]] && confirm "Use BWS_ACCESS_TOKEN from this shell as the provisioner?"; then
+    PROVISIONER_TOKEN="$BWS_ACCESS_TOKEN"
+    return 0
+  fi
+  ask_secret PROVISIONER_TOKEN "Paste your laptop machine account's access token:"
   [[ -n "$PROVISIONER_TOKEN" ]] || { warn "no token given"; return 1; }
 }
 
@@ -336,16 +341,12 @@ s_projects() {
   need bws jq || return 1
   say "The plan allows three projects: hermes-ops (Miso), cluster and hermes-build, each served by the ClusterSecretStore of the same name."
   open_url "$BW_URL/#/sm"
-  step "Provisioner: reuse a machine account with read, write on all three projects (the laptop one has it), or create hermes-provisioner."
-  step "Check its Projects tab lists hermes-ops, cluster and hermes-build as 'Can read, write'."
-  step "Have its access token ready (a new one is shown once)."
-  pause "Done so far?"
-  step "Machine accounts → New, three more, with these project grants:"
-  say "    hermes-miso:   hermes-ops (read, write), cluster (read, write: Miso creates and rotates app secrets)"
-  say "    hermes-build:  hermes-build (read, write)"
-  say "    cluster-eso:   cluster (read), for the cluster ClusterSecretStore"
-  note "Their tokens come in stage 3. Nothing else gets a grant on hermes-ops or cluster."
-  pause "Machine accounts created?"
+  say "The plan allows three machine accounts: your laptop (the provisioner), Miso and Build."
+  step "Laptop account: its Projects tab lists hermes-ops, cluster and hermes-build as 'Can read, write'."
+  step "Miso: reuse the account Miso runs on now. Projects: hermes-ops and cluster, both 'Can read, write'."
+  step "Build: Machine accounts → New, named hermes-build. Projects: hermes-build, 'Can read, write'."
+  note "Miso's account also backs the cluster and hermes-ops stores. Its tokens come in stage 3."
+  pause "Accounts and grants set?"
   need_admin || return 1
   local projects id
   projects=$(bwsa project list) || { warn "provisioner token rejected"; return 1; }
@@ -430,36 +431,40 @@ s_tokens() {
   load_ids
   [[ -n "$PROJECT_BUILD" ]] || { warn "hermes-build is unknown, run stage 1 first"; return 1; }
   local t
-  ask_secret MISO_TOKEN "Paste the hermes-miso access token:"
-  ask_secret BUILD_TOKEN "Paste the hermes-build access token:"
-  ask_secret CLUSTER_TOKEN "Paste the cluster-eso access token:"
-  for t in "$MISO_TOKEN" "$BUILD_TOKEN" "$CLUSTER_TOKEN"; do
+  step "Each account gets two new access tokens: one for the gateway, one for the External Secrets stores."
+  step "Miso's account: tokens named miso-gateway and eso-stores. Build's account: build-gateway and eso-store."
+  note "Separate tokens let either be revoked alone. Keep Miso's current token until stage 13."
+  ask_secret MISO_TOKEN "Paste Miso's gateway token:"
+  ask_secret MISO_STORE_TOKEN "Paste Miso's store token:"
+  ask_secret BUILD_TOKEN "Paste Build's gateway token:"
+  ask_secret BUILD_STORE_TOKEN "Paste Build's store token:"
+  for t in "$MISO_TOKEN" "$MISO_STORE_TOKEN" "$BUILD_TOKEN" "$BUILD_STORE_TOKEN"; do
     valid_token "$t" || { warn "a token is empty or has unexpected characters"; return 1; }
   done
-  if ! can_read "$MISO_TOKEN" "$PROJECT_OPS" || ! can_read "$MISO_TOKEN" "$PROJECT_CLUSTER"; then
-    warn "miso token cannot read hermes-ops and cluster"
-    return 1
-  fi
-  ! can_read "$MISO_TOKEN" "$PROJECT_BUILD" || { warn "miso token can read hermes-build, so tighten its grants"; return 1; }
-  can_read "$BUILD_TOKEN" "$PROJECT_BUILD" || { warn "build token cannot read hermes-build"; return 1; }
-  ! can_read "$BUILD_TOKEN" "$PROJECT_OPS" || { warn "build token can read hermes-ops, so tighten its grants"; return 1; }
-  ! can_read "$BUILD_TOKEN" "$PROJECT_CLUSTER" || { warn "build token can read cluster, so tighten its grants"; return 1; }
-  can_read "$CLUSTER_TOKEN" "$PROJECT_CLUSTER" || { warn "cluster-eso token cannot read cluster"; return 1; }
-  ! can_read "$CLUSTER_TOKEN" "$PROJECT_OPS" || { warn "cluster-eso token can read hermes-ops, so tighten its grants"; return 1; }
-  ! can_read "$CLUSTER_TOKEN" "$PROJECT_BUILD" || { warn "cluster-eso token can read hermes-build, so tighten its grants"; return 1; }
+  [[ "$MISO_TOKEN" != "$MISO_STORE_TOKEN" && "$BUILD_TOKEN" != "$BUILD_STORE_TOKEN" ]] ||
+    { warn "the gateway and store tokens must be different tokens"; return 1; }
+  for t in "$MISO_TOKEN" "$MISO_STORE_TOKEN"; do
+    { can_read "$t" "$PROJECT_OPS" && can_read "$t" "$PROJECT_CLUSTER"; } || { warn "a Miso token cannot read hermes-ops and cluster"; return 1; }
+    ! can_read "$t" "$PROJECT_BUILD" || { warn "Miso's account can read hermes-build, so tighten its grants"; return 1; }
+  done
+  for t in "$BUILD_TOKEN" "$BUILD_STORE_TOKEN"; do
+    can_read "$t" "$PROJECT_BUILD" || { warn "a Build token cannot read hermes-build"; return 1; }
+    ! can_read "$t" "$PROJECT_OPS" || { warn "Build's account can read hermes-ops, so tighten its grants"; return 1; }
+    ! can_read "$t" "$PROJECT_CLUSTER" || { warn "Build's account can read cluster, so tighten its grants"; return 1; }
+  done
   say "Each token reaches exactly its projects."
 
   say "Bootstrap Secrets go into the external-secrets namespace of context $KUBE_CONTEXT, out of band and never into git:"
   say "  $MISO_AUTH_SECRET     for the ClusterSecretStore hermes-ops"
   say "  $BUILD_AUTH_SECRET   for the ClusterSecretStore hermes-build"
-  say "  $CLUSTER_AUTH_SECRET        for the ClusterSecretStore cluster"
+  say "  $CLUSTER_AUTH_SECRET        for the ClusterSecretStore cluster, with Miso's store token"
   say "Each gateway token is also stored as BWS_ACCESS_TOKEN in its own project."
   confirm "Store both gateway tokens and create or replace all three Secrets in $KUBE_CONTEXT?" || return 1
   store BWS_ACCESS_TOKEN "$MISO_TOKEN" "$PROJECT_OPS" || return 1
   store BWS_ACCESS_TOKEN "$BUILD_TOKEN" "$PROJECT_BUILD" || return 1
-  bootstrap_secret "$MISO_AUTH_SECRET" "$MISO_TOKEN" || return 1
-  bootstrap_secret "$BUILD_AUTH_SECRET" "$BUILD_TOKEN" || return 1
-  bootstrap_secret "$CLUSTER_AUTH_SECRET" "$CLUSTER_TOKEN" || return 1
+  bootstrap_secret "$MISO_AUTH_SECRET" "$MISO_STORE_TOKEN" || return 1
+  bootstrap_secret "$BUILD_AUTH_SECRET" "$BUILD_STORE_TOKEN" || return 1
+  bootstrap_secret "$CLUSTER_AUTH_SECRET" "$MISO_STORE_TOKEN" || return 1
   say "Created. Recovery copies of the tokens belong in your Bitwarden Password Manager."
 }
 
@@ -768,8 +773,7 @@ s_talos() {
 s_cleanup() {
   say "Left for you to do:"
   step "Check the three ClusterSecretStores report Ready: kubectl get clustersecretstores."
-  step "Revoke Miso's old access token in Bitwarden, once Miso runs on the hermes-miso token."
-  step "Delete the hermes-provisioner machine account, or at least its access token."
+  step "Revoke Miso's old access token in Bitwarden, once Miso runs on the miso-gateway token."
   step "Append the Miso public key to technitium_ssh_public_keys in tf/technitium.tf."
   note "Wizard state: $STATE_DIR (IDs and paths only, no secrets)."
 }
