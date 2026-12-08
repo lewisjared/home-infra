@@ -43,8 +43,8 @@ The `external-secrets-stores` Kustomization applies it after `external-secrets` 
 | `hermes-ops`       | `hermes-ops-auth`                      |
 | `hermes-build`     | `hermes-build-auth`                    |
 
-Store names are exactly the tier names.
-Each store reads its token from the Secret `<store>-auth` in `external-secrets`, key `token`.
+Store names are `bitwarden-<tier>`.
+Each store reads its token from the Secret `bitwarden-<tier>-auth` in `external-secrets`, key `token`.
 Name ExternalSecret manifests `*externalsecret*.yaml` and store manifests `*secretstore*.yaml` so CODEOWNERS matches them.
 An `ExternalSecret` may set `remoteRef.key` to an item name instead of a UUID.
 The provider then looks the name up in the store's `projectID`, so names must be unique within each project.
@@ -67,13 +67,13 @@ The token is never committed, even encrypted.
 4. Create the bootstrap Secret.
    This prompts without echoing the token and does not pass it as an argument.
    Do not run it with shell tracing enabled.
-   Set `STORE` to the store suffix, for example `cluster-platform`.
+   Set `STORE` to the store name, for example `bitwarden-cluster-platform`.
 
    ```bash
    (
      set +x
      set -o pipefail
-     STORE=cluster-platform
+     STORE=bitwarden-cluster-platform
      read -rs -p "Bitwarden ${STORE} access token: " token || exit 1
      printf '\n' >&2
      [[ -n "$token" ]] || exit 1
@@ -85,7 +85,7 @@ The token is never committed, even encrypted.
 5. Check the store.
 
    ```sh
-   kubectl wait clustersecretstore/cluster-platform --for=condition=Ready --timeout=2m
+   kubectl wait clustersecretstore/bitwarden-cluster-platform --for=condition=Ready --timeout=2m
    ```
 
 To rotate a token, issue a new one on the same machine account, delete and recreate the Secret with the steps above, then revoke the old token.
