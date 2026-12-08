@@ -1,0 +1,37 @@
+# Paths that hold credentials, access control or the delivery pipeline.
+# A ruleset requires code owner review, so agents cannot merge changes here alone.
+# See docs/code-owners.md.
+
+# SOPS data. File names vary, so the patterns are broad. Check new secrets match one.
+/.sops.yaml @lewisjared
+*.sops.yaml @lewisjared
+*secret*.yaml @lewisjared
+*token*.yaml @lewisjared
+/apps/production/core/pull-secrets/docker-hub.yaml @lewisjared
+/apps/production/security/authelia/users-database.yaml @lewisjared
+/ansible/roles/technitium/files/kubeconfig @lewisjared
+
+# External Secrets Operator. Name manifests *externalsecret*.yaml and *secretstore*.yaml so these match.
+*externalsecret*.yaml @lewisjared
+*secretstore*.yaml @lewisjared
+/apps/production/security/external-secrets*/ @lewisjared
+
+# RBAC and admission control.
+rbac.yaml @lewisjared
+/apps/production/core/technitium-rbac/ @lewisjared
+/apps/production/database/clusters/postgres-barman-s3proxy.yaml @lewisjared
+/apps/production/networking/tailscale-guardrails/ @lewisjared
+
+# NetworkPolicies.
+network-policy.yaml @lewisjared
+networkpolicy.yaml @lewisjared
+*-networkpolicy.yaml @lewisjared
+network-policies/ @lewisjared
+/apps/production/networking/hermes-tailnet-egress/ @lewisjared
+
+# Security, cluster, pipeline and infrastructure roots.
+/apps/production/security/ @lewisjared
+/clusters/ @lewisjared
+/.github/ @lewisjared
+/tf/ @lewisjared
+/ansible/ @lewisjared
