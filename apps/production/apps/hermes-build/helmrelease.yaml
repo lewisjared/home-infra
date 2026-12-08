@@ -153,7 +153,7 @@ spec:
             port: 8642
 
     persistence:
-      # hermes-build-config, which ks.yaml backs up. Holds session DBs, skills, memory and credentials.
+      # hermes-build, which ks.yaml backs up. Holds session DBs, skills, memory and credentials.
       # retain keeps the PVC if a chart change renames it.
       config:
         enabled: true

@@ -26,7 +26,7 @@ spec:
   postBuild:
     substitute:
       APP: hermes-build
-      VOLSYNC_CLAIM: hermes-build-config
+      VOLSYNC_CLAIM: hermes-build
       # Match HERMES_UID/HERMES_GID so the kopia mover can read the PVC files.
       VOLSYNC_PUID: "10000"
       VOLSYNC_PGID: "10000"
