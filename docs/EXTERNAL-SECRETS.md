@@ -33,25 +33,20 @@ because an empty value would be reconciled by both controllers.
 `apps/production/security/external-secrets-stores/clustersecretstores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project.
 The `external-secrets-stores` Kustomization applies it after `external-secrets` is healthy, because the HelmRelease installs the CRD:
 
-| Store              | Bootstrap Secret in `external-secrets` |
-| ------------------ | -------------------------------------- |
-| `cluster-platform` | `cluster-platform-auth`                |
-| `cluster-data`     | `cluster-data-auth`                    |
-| `cluster-db-roles` | `cluster-db-roles-auth`                |
-| `cluster-backup`   | `cluster-backup-auth`                  |
-| `cluster-apps`     | `cluster-apps-auth`                    |
-| `hermes-ops`       | `hermes-ops-auth`                      |
-| `hermes-build`     | `hermes-build-auth`                    |
+| Store          | Bitwarden project | Bootstrap Secret in `external-secrets` |
+| -------------- | ----------------- | -------------------------------------- |
+| `cluster`      | home-infra        | `cluster-auth`                         |
+| `hermes-ops`   | Hermes            | `hermes-ops-auth`                      |
+| `hermes-build` | hermes-build      | `hermes-build-auth`                    |
 
-Store names are exactly the tier names.
-Each store reads its token from the Secret `<tier>-auth` in `external-secrets`, key `token`.
+Each store reads its token from the Secret `<store>-auth` in `external-secrets`, key `token`.
 Name ExternalSecret manifests `*externalsecret*.yaml` and store manifests `*secretstore*.yaml` so CODEOWNERS matches them.
 An `ExternalSecret` may set `remoteRef.key` to an item name instead of a UUID.
 The provider then looks the name up in the store's `projectID`, so names must be unique within each project.
 
 The namespaces each store serves are in `spec.conditions` and are listed in `docs/secrets-migration.md`.
-The `projectID` values are `REPLACE_WITH_*_PROJECT_UUID` placeholders until the projects exist.
-Replace them before merging.
+The `hermes-build` `projectID` is the `REPLACE_WITH_HERMES_BUILD_PROJECT_UUID` placeholder until that project exists.
+Replace it before merging.
 
 ## Bootstrap a store token
 
@@ -67,13 +62,13 @@ The token is never committed, even encrypted.
 4. Create the bootstrap Secret.
    This prompts without echoing the token and does not pass it as an argument.
    Do not run it with shell tracing enabled.
-   Set `STORE` to the store name, for example `cluster-platform`.
+   Set `STORE` to the store name, for example `cluster`.
 
    ```bash
    (
      set +x
      set -o pipefail
-     STORE=cluster-platform
+     STORE=cluster
      read -rs -p "Bitwarden ${STORE} access token: " token || exit 1
      printf '\n' >&2
      [[ -n "$token" ]] || exit 1
@@ -85,7 +80,7 @@ The token is never committed, even encrypted.
 5. Check the store.
 
    ```sh
-   kubectl wait clustersecretstore/cluster-platform --for=condition=Ready --timeout=2m
+   kubectl wait clustersecretstore/cluster --for=condition=Ready --timeout=2m
    ```
 
 To rotate a token, issue a new one on the same machine account, delete and recreate the Secret with the steps above, then revoke the old token.
