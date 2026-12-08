@@ -334,7 +334,7 @@ spec:
             # Immich OIDC Client (web and mobile app)
             - client_id: immich
               client_name: Immich
-              client_secret: "$pbkdf2-sha512$310000$RwDbpwz77nHYyNDcRCexrw$74462nYpdYRog2KSJblkIlJ9CrSjP3q/qLFB1TxB4v86R5Nkn3nyxQC/H1iksDdHe1.5sfnRh6G5YV0MBt5MwA"
+              client_secret: "$pbkdf2-sha512$310000$ViNQ3tM.OBBKqaaYSDE3.Q$lh2tCaaJu2U5i/kM3zAPwM50U2tfbQpRcmIaOZQ3RTLV5R24ZgcqEq6Q81uJLcgyThK21f666mze85Oc3gkkTA"
               public: false
               authorization_policy: one_factor
               require_pkce: true

@@ -223,7 +223,7 @@ spec:
               - path: /data
       config:
         type: secret
-        name: immich-config
+        name: immich-config-runtime
         advancedMounts:
           server:
             main:
