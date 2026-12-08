@@ -7,3 +7,4 @@ resources:
   - rbac.yaml
   - limits.yaml
   - network-policy.yaml
+  - priority-policy.yaml

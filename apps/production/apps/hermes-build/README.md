@@ -10,7 +10,7 @@ It takes Telegram and Desktop chat and holds the single kanban board for home wo
   RFC1918, CGNAT, link-local, multicast and the pod and service CIDRs are denied.
 - Ingress is Traefik to the peer API on 8642, at `https://hermes-build-api.home.lewelly.com` (private gateway).
 - Nothing in the pod is privileged.
-- Image builds use a rootless BuildKit sidecar (uid 1000) reached over a unix socket.
+- Image builds use a rootless BuildKit sidecar (uid 1000) reached on pod loopback, `tcp://127.0.0.1:1234`.
   `BUILDKIT_HOST` is set and an init container copies in `buildctl`.
 - `docker run`, compose and any other Docker daemon use do not work. Run tests as Jobs in `hermes-build-jobs` instead.
 - The namespace enforces `privileged` pod security and audits `baseline`.
@@ -37,7 +37,9 @@ Both files come from the split wizard and are added to `kustomization.yaml` when
 
 The ServiceAccount can create, get, list, watch and delete pods, Jobs and ConfigMaps in `hermes-build-jobs`, and read pod logs.
 It cannot read Secrets or exec into pods.
-That namespace enforces `restricted` pod security, has no ServiceAccount token, and is capped at 20 pods, 16 CPU and 32Gi of limits.
+That namespace enforces `restricted` pod security and has no ServiceAccount token.
+It admits only pods with `priorityClassName: agent-workload`, so a test cannot preempt cluster workloads.
+It is capped at 20 pods, 16 CPU and 32Gi of limits.
 Its egress is DNS and the public internet only.
 
 The cluster has no in-cluster registry (Spegel only mirrors).
