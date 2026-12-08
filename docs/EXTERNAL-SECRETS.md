@@ -1,14 +1,89 @@
 # External Secrets and Bitwarden
 
 Flux installs External Secrets Operator (ESO) and its Bitwarden SDK server via
-the `external-secrets` Kustomization, after cert-manager is ready. This first
-stage scopes the sync controller to the `external-secrets` namespace. It does
-not create a Bitwarden store, grant access to a Bitwarden project, or replace any
-existing SOPS-managed Secret. The SDK listens on an internal Service with TLS
+the `external-secrets` Kustomization, after cert-manager is ready.
+`core` and `vela-infra` depend on it, so ESO is running before anything that consumes a secret.
+The controller is cluster-wide with the controller class `cluster`.
+It processes `ClusterSecretStore` and `SecretStore`, but not `ClusterExternalSecret`, generators or `PushSecret`.
+The SDK listens on an internal Service with TLS
 issued by cert-manager and accepts ingress from the ESO controller pods only.
 The cluster-wide Reloader restarts the SDK when `bitwarden-tls-certs` changes.
-cert-manager also manages the ESO admission webhook certificate; the chart's
+cert-manager also manages the ESO admission webhook certificate, and the chart's
 separate certificate controller is disabled so it cannot read cluster Secrets.
+
+The controller can read and write Secrets in every namespace, so a store's `spec.conditions` and the
+Bitwarden project grant are the access boundary, not the controller's RBAC.
+`docs/secrets-migration.md` lists every secret to move, its store and its wave.
+
+## Controller classes
+
+Two controllers run in `external-secrets`:
+
+- `external-secrets` is cluster-wide and uses class `cluster`.
+- `external-secrets-hermes` is scoped to the `hermes` namespace and uses class `hermes`.
+  It is retired after the hermes store works.
+
+A controller reconciles a store when `spec.controller` is empty or equals its class.
+Set `spec.controller: cluster` on every `ClusterSecretStore`, so the hermes controller never sees it.
+Set `spec.controller: hermes` on any `SecretStore` in `hermes` until that controller is gone,
+because an empty value would be reconciled by both controllers.
+
+## Stores
+
+`apps/production/security/external-secrets/cluster-secret-stores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project:
+
+| Store                        | Bootstrap Secret in `external-secrets` |
+| ---------------------------- | -------------------------------------- |
+| `bitwarden-cluster-platform` | `bitwarden-cluster-platform-auth`      |
+| `bitwarden-cluster-data`     | `bitwarden-cluster-data-auth`          |
+| `bitwarden-cluster-db-roles` | `bitwarden-cluster-db-roles-auth`      |
+| `bitwarden-cluster-backup`   | `bitwarden-cluster-backup-auth`        |
+| `bitwarden-cluster-apps`     | `bitwarden-cluster-apps-auth`          |
+| `bitwarden-hermes-ops`       | `bitwarden-hermes-ops-auth`            |
+| `bitwarden-hermes-build`     | `bitwarden-hermes-build-auth`          |
+
+The namespaces each store serves are in `spec.conditions` and are listed in `docs/secrets-migration.md`.
+The `projectID` values are `REPLACE_WITH_*_PROJECT_UUID` placeholders until the projects exist.
+Replace them before merging.
+
+## Bootstrap a store token
+
+Do this once per store, from an authorised admin terminal, before the store can become `Ready`.
+The token is never committed, even encrypted.
+
+1. In Bitwarden **Secrets Manager** (not Password Manager), create the project for the store.
+2. Create a machine account for that store only and grant it that project and nothing else.
+   Read-only is enough for the cluster.
+   Do not reuse an application token.
+3. Save the access token in the owner's Bitwarden **Password Manager** as the recovery copy.
+   A fresh cluster needs it, because ESO cannot fetch its own token.
+4. Create the bootstrap Secret.
+   This prompts without echoing the token and does not pass it as an argument.
+   Do not run it with shell tracing enabled.
+   Set `STORE` to the store suffix, for example `cluster-platform`.
+
+   ```bash
+   (
+     set +x
+     set -o pipefail
+     STORE=cluster-platform
+     read -rs -p "Bitwarden ${STORE} access token: " token || exit 1
+     printf '\n' >&2
+     [[ -n "$token" ]] || exit 1
+     printf '%s' "$token" | kubectl -n external-secrets create secret generic "bitwarden-${STORE}-auth" \
+       --from-file=token=/dev/stdin
+   )
+   ```
+
+5. Check the store.
+
+   ```sh
+   kubectl wait clustersecretstore/bitwarden-cluster-platform --for=condition=Ready --timeout=2m
+   ```
+
+To rotate a token, issue a new one on the same machine account, delete and recreate the Secret with the steps above, then revoke the old token.
+Update the recovery copy in the same sitting.
+Miso's machine account has write access to the cluster projects, so it can create and rotate app secrets.
 
 ## Canary setup
 
@@ -101,9 +176,8 @@ separate certificate controller is disabled so it cannot read cluster Secrets.
 
 ## Production migration
 
-- Decide which namespaces the controller should manage before expanding its
-  permissions. Keep stores namespaced and machine accounts scoped to their
-  own projects. A Bitwarden project grant is the access boundary; a list of
+- Keep machine accounts scoped to their own projects and each store's
+  `spec.conditions` narrow. A Bitwarden project grant is the access boundary, and a list of
   UUIDs in Git is not. Restrict who can change stores or create workloads in
   namespaces holding bootstrap credentials.
 - Use a new Secret name for initial migration to avoid Flux prune deleting a
