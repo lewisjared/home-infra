@@ -23,7 +23,7 @@ Removing a SOPS file does not invalidate an old credential, so step 5 is the ste
 
 ## Stores
 
-One `ClusterSecretStore` per Bitwarden project, defined in `apps/production/security/external-secrets/cluster-secret-stores.yaml`.
+One `ClusterSecretStore` per Bitwarden project, defined in `apps/production/security/external-secrets-stores/cluster-secret-stores.yaml`.
 Each is restricted with `spec.conditions[].namespaces`.
 The Bitwarden project grant is the real boundary.
 Any `ExternalSecret` in an allowed namespace can read any item the store's machine account can see.

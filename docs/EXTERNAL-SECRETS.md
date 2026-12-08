@@ -30,7 +30,8 @@ because an empty value would be reconciled by both controllers.
 
 ## Stores
 
-`apps/production/security/external-secrets/cluster-secret-stores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project:
+`apps/production/security/external-secrets-stores/cluster-secret-stores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project.
+The `external-secrets-stores` Kustomization applies it after `external-secrets` is healthy, because the HelmRelease installs the CRD:
 
 | Store                        | Bootstrap Secret in `external-secrets` |
 | ---------------------------- | -------------------------------------- |
