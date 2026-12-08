@@ -45,12 +45,12 @@ spec:
                 - name: GHCR_PULL_USER
                   valueFrom:
                     secretKeyRef:
-                      name: ghcr-pat-secret
+                      name: ghcr-pat-runtime
                       key: ghcr_pull_user
                 - name: GHCR_PULL_TOKEN
                   valueFrom:
                     secretKeyRef:
-                      name: ghcr-pat-secret
+                      name: ghcr-pat-runtime
                       key: ghcr_pull_token
               volumeMounts:
                 - name: script

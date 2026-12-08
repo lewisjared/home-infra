@@ -21,7 +21,7 @@ spec:
     kind: GitRepository
     name: flux-system
   dependsOn:
-    - name: external-secrets
+    - name: external-secrets-stores
   decryption:
     provider: sops
     secretRef:

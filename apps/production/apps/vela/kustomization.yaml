@@ -3,4 +3,4 @@ kind: Kustomization
 resources:
   - gitrepository.yaml
   - image-automation.yaml
-  - ghcr-pull-secret.yaml
+  - externalsecret.yaml

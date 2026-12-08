@@ -19,7 +19,7 @@ spec:
     spec:
       restartPolicy: OnFailure
       imagePullSecrets:
-        - name: ghcr-pull-secret
+        - name: ghcr-pull-runtime
       securityContext:
         runAsNonRoot: true
         runAsUser: 100
