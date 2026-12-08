@@ -36,7 +36,7 @@ spec:
     cleanupOnFail: true
   values:
     githubConfigUrl: https://github.com/Climate-REF
-    githubConfigSecret: github-app-secret
+    githubConfigSecret: github-app-ref-runtime
     minRunners: 0
     maxRunners: 6
     controllerServiceAccount:

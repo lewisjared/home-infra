@@ -11,19 +11,19 @@ spec:
   inputs:
     - name: vela
       repo: lewisjared/vela
-      githubSecret: github-app-secret-vela
+      githubSecret: github-app-vela-runtime
       maxRunners: 4
       memoryLimit: 16Gi
       dind: true
       serviceAccount: arc-vela-runner
     - name: vela-small
       repo: lewisjared/vela
-      githubSecret: github-app-secret-vela
+      githubSecret: github-app-vela-runtime
       maxRunners: 8
       memoryLimit: 8Gi
     - name: orchestrate
       repo: lewisjared/orchestrate
-      githubSecret: github-app-secret-vela
+      githubSecret: github-app-vela-runtime
       maxRunners: 4
       memoryLimit: 8Gi
       # The image build and the Postgres service container need a Docker daemon.
