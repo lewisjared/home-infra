@@ -198,9 +198,10 @@ touch "$DONE_FILE"
 
 REPO="lewisjared/home-infra"
 BW_URL="${BW_URL:-https://vault.bitwarden.com}"
-# The plan allows three projects: Hermes (Miso), home-infra (cluster) and hermes-build.
+# The plan allows three projects: hermes-ops (Miso), cluster and hermes-build.
 OPS_PROJECT_DEFAULT="1b86225f-e147-4c16-9383-b47500348d9b"
 CLUSTER_PROJECT_DEFAULT="7e1a05cb-6ece-4b37-ab82-b518000168ff"
+BUILD_PROJECT_DEFAULT="9e28e9f2-eaa7-4faa-9bd9-b51a00454d98"
 # ClusterSecretStores and their bootstrap Secrets from PR #456, key `token`.
 MISO_AUTH_SECRET="${MISO_AUTH_SECRET:-hermes-ops-auth}"
 BUILD_AUTH_SECRET="${BUILD_AUTH_SECRET:-hermes-build-auth}"
@@ -260,6 +261,7 @@ load_ids() {
   done
   [[ -n "$PROJECT_OPS" ]] || PROJECT_OPS="$OPS_PROJECT_DEFAULT"
   [[ -n "$PROJECT_CLUSTER" ]] || PROJECT_CLUSTER="$CLUSTER_PROJECT_DEFAULT"
+  [[ -n "$PROJECT_BUILD" ]] || PROJECT_BUILD="$BUILD_PROJECT_DEFAULT"
 }
 
 bwsa() { BWS_ACCESS_TOKEN="$PROVISIONER_TOKEN" bws "$@"; }
@@ -291,7 +293,7 @@ store() {
   fi
 }
 
-# store_both KEY VALUE: keys both gateways read are copied into each Hermes project.
+# store_both KEY VALUE: keys both gateways read are copied into both hermes projects.
 store_both() { store "$1" "$2" "$PROJECT_OPS" && store "$1" "$2" "$PROJECT_BUILD"; }
 
 # bws_get KEY PROJECT_ID prints the value of an existing secret, or nothing.
@@ -319,19 +321,17 @@ valid_token() { [[ "$1" =~ ^[A-Za-z0-9._:=+/-]+$ ]]; }
 
 s_projects() {
   need bws jq || return 1
-  say "The plan allows three projects: Hermes (Miso, store hermes-ops), home-infra (store cluster) and hermes-build."
+  say "The plan allows three projects: hermes-ops (Miso), cluster and hermes-build, each served by the ClusterSecretStore of the same name."
   open_url "$BW_URL/#/sm"
-  step "Projects → New project: hermes-build."
-  warn "If Bitwarden refuses with 'maximum number of projects', a third project already exists. Delete it, or rename it to hermes-build if it is unused."
-  step "Machine accounts → New, named hermes-provisioner."
-  step "Its Projects tab: Hermes, home-infra and hermes-build, each as 'Can read, write'."
-  step "Its Access tokens tab: create a token, copy it now (shown once)."
+  step "Provisioner: reuse a machine account with read, write on all three projects (the laptop one has it), or create hermes-provisioner."
+  step "Check its Projects tab lists hermes-ops, cluster and hermes-build as 'Can read, write'."
+  step "Have its access token ready (a new one is shown once)."
   pause "Done so far?"
   step "Machine accounts → New, three more, with these project grants:"
-  say "    hermes-miso:   Hermes (read, write), home-infra (read, write: Miso creates and rotates app secrets)"
+  say "    hermes-miso:   hermes-ops (read, write), cluster (read, write: Miso creates and rotates app secrets)"
   say "    hermes-build:  hermes-build (read, write)"
-  say "    cluster-eso:   home-infra (read), for the cluster ClusterSecretStore"
-  note "Their tokens come in stage 3. Nothing else gets a grant on Hermes or home-infra."
+  say "    cluster-eso:   cluster (read), for the cluster ClusterSecretStore"
+  note "Their tokens come in stage 3. Nothing else gets a grant on hermes-ops or cluster."
   pause "Machine accounts created?"
   need_admin || return 1
   local projects id
@@ -341,8 +341,8 @@ s_projects() {
   write_env PROJECT_BUILD "$id"
   say "hermes-build is $id. Put it in place of REPLACE_WITH_HERMES_BUILD_PROJECT_UUID in PR #456."
   load_ids
-  can_read "$PROVISIONER_TOKEN" "$PROJECT_OPS" || { warn "provisioner cannot read the Hermes project"; return 1; }
-  can_read "$PROVISIONER_TOKEN" "$PROJECT_CLUSTER" || { warn "provisioner cannot read the home-infra project"; return 1; }
+  can_read "$PROVISIONER_TOKEN" "$PROJECT_OPS" || { warn "provisioner cannot read the hermes-ops project"; return 1; }
+  can_read "$PROVISIONER_TOKEN" "$PROJECT_CLUSTER" || { warn "provisioner cannot read the cluster project"; return 1; }
   say "All three projects are readable by the provisioner."
 }
 
@@ -363,7 +363,7 @@ s_copy() {
   local secrets n i key existing value failed=0
   secrets=$(bwsa secret list "$PROJECT_OPS") || return 1
   n=$(jq length <<< "$secrets")
-  say "Hindsight, Exa and model keys are copied from Hermes into hermes-build. Hermes keeps its copy."
+  say "Hindsight, Exa and model keys are copied from hermes-ops into hermes-build. hermes-ops keeps its copy."
   printf '  Extra names to copy, space separated (Enter for none): '
   read -r EXTRA_SHARED || true
   write_env EXTRA_SHARED "$EXTRA_SHARED"
@@ -418,15 +418,15 @@ s_tokens() {
     valid_token "$t" || { warn "a token is empty or has unexpected characters"; return 1; }
   done
   if ! can_read "$MISO_TOKEN" "$PROJECT_OPS" || ! can_read "$MISO_TOKEN" "$PROJECT_CLUSTER"; then
-    warn "miso token cannot read Hermes and home-infra"
+    warn "miso token cannot read hermes-ops and cluster"
     return 1
   fi
   ! can_read "$MISO_TOKEN" "$PROJECT_BUILD" || { warn "miso token can read hermes-build, so tighten its grants"; return 1; }
   can_read "$BUILD_TOKEN" "$PROJECT_BUILD" || { warn "build token cannot read hermes-build"; return 1; }
-  ! can_read "$BUILD_TOKEN" "$PROJECT_OPS" || { warn "build token can read Hermes, so tighten its grants"; return 1; }
-  ! can_read "$BUILD_TOKEN" "$PROJECT_CLUSTER" || { warn "build token can read home-infra, so tighten its grants"; return 1; }
-  can_read "$CLUSTER_TOKEN" "$PROJECT_CLUSTER" || { warn "cluster-eso token cannot read home-infra"; return 1; }
-  ! can_read "$CLUSTER_TOKEN" "$PROJECT_OPS" || { warn "cluster-eso token can read Hermes, so tighten its grants"; return 1; }
+  ! can_read "$BUILD_TOKEN" "$PROJECT_OPS" || { warn "build token can read hermes-ops, so tighten its grants"; return 1; }
+  ! can_read "$BUILD_TOKEN" "$PROJECT_CLUSTER" || { warn "build token can read cluster, so tighten its grants"; return 1; }
+  can_read "$CLUSTER_TOKEN" "$PROJECT_CLUSTER" || { warn "cluster-eso token cannot read cluster"; return 1; }
+  ! can_read "$CLUSTER_TOKEN" "$PROJECT_OPS" || { warn "cluster-eso token can read hermes-ops, so tighten its grants"; return 1; }
   ! can_read "$CLUSTER_TOKEN" "$PROJECT_BUILD" || { warn "cluster-eso token can read hermes-build, so tighten its grants"; return 1; }
   say "Each token reaches exactly its projects."
 
