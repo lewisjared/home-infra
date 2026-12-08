@@ -33,11 +33,16 @@ because an empty value would be reconciled by both controllers.
 `apps/production/security/external-secrets-stores/clustersecretstores.yaml` defines one `ClusterSecretStore` per Bitwarden Secrets Manager project.
 The `external-secrets-stores` Kustomization applies it after `external-secrets` is healthy, because the HelmRelease installs the CRD:
 
-| Store          | Bitwarden project | Bootstrap Secret in `external-secrets` |
-| -------------- | ----------------- | -------------------------------------- |
-| `cluster`      | cluster           | `cluster-auth`                         |
-| `hermes-ops`   | hermes-ops        | `hermes-ops-auth`                      |
-| `hermes-build` | hermes-build      | `hermes-build-auth`                    |
+| Store          | Bitwarden project | Bootstrap Secret in `external-secrets` | Machine account |
+| -------------- | ----------------- | -------------------------------------- | --------------- |
+| `cluster`      | cluster           | `cluster-auth`                         | Miso            |
+| `hermes-ops`   | hermes-ops        | `hermes-ops-auth`                      | Miso            |
+| `hermes-build` | hermes-build      | `hermes-build-auth`                    | Build           |
+
+The plan also allows only three machine accounts: the owner's laptop, Miso and Build.
+So `cluster` and `hermes-ops` share Miso's token, which can write both projects.
+An `ExternalSecret` in a cluster namespace that names a hermes-ops item by UUID could therefore read it.
+ExternalSecret manifests need owner review under CODEOWNERS, and Miso is cluster-admin anyway, so this is accepted.
 
 Each store reads its token from the Secret `<store>-auth` in `external-secrets`, key `token`.
 Name ExternalSecret manifests `*externalsecret*.yaml` and store manifests `*secretstore*.yaml` so CODEOWNERS matches them.
@@ -45,7 +50,6 @@ An `ExternalSecret` may set `remoteRef.key` to an item name instead of a UUID.
 The provider then looks the name up in the store's `projectID`, so names must be unique within each project.
 
 The namespaces each store serves are in `spec.conditions` and are listed in `docs/secrets-migration.md`.
-Replace it before merging.
 
 ## Bootstrap a store token
 
@@ -53,9 +57,9 @@ Do this once per store, from an authorised admin terminal, before the store can 
 The token is never committed, even encrypted.
 
 1. In Bitwarden **Secrets Manager** (not Password Manager), create the project for the store.
-2. Create a machine account for that store only and grant it that project and nothing else.
-   Read-only is enough for the cluster.
-   Do not reuse an application token.
+2. Use the machine account from the table above.
+   Issue the stores an access token separate from the gateway's, so either can be revoked alone.
+   `cluster` and `hermes-ops` share one store token.
 3. Save the access token in the owner's Bitwarden **Password Manager** as the recovery copy.
    A fresh cluster needs it, because ESO cannot fetch its own token.
 4. Create the bootstrap Secret.
