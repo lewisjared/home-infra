@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: exporter
-          image: ghcr.io/maravexa/ollama-exporter:latest
+          image: ghcr.io/maravexa/ollama-exporter:latest@sha256:20854244cc913d1def2d6aaf071deacc1d2954872888713c7718b2ebb053fe48
           imagePullPolicy: IfNotPresent
           env:
             - name: OLLAMA_URL
