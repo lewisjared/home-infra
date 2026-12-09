@@ -27,7 +27,8 @@ is covered by the shared PostgreSQL backup policy; see
 [PostgreSQL restore](../../../../docs/postgres-restore.md). The chart cache PVC
 holds downloadable embedding and reranking weights only. It is not memory and
 is not backed up. Initial startup may need outbound access to Hugging Face.
-Retrieval uses local CPU models.
+Retrieval uses local CPU models: `hindsight-ai/hs-embed-1` for embeddings and `hindsight-ai/hs-rerank-1`
+for reranking.
 Extraction, consolidation, reflection and page refreshes use OpenAI `gpt-6-luna`
 on the owner's personal ChatGPT plan, through Hindsight's `chatgpt` provider (OAuth, no API key).
 Memory content leaves the cluster for OpenAI.
@@ -54,6 +55,19 @@ and let the redirect reach `127.0.0.1:1455` through the port-forward.
 The restart loads the new session.
 Check it with `kubectl -n hindsight exec deploy/hindsight-api -- hindsight-admin chatgpt status`,
 which prints account, scopes and expiry but no token values.
+
+### Changing the embedding model
+
+Stored vectors belong to the model that wrote them, so a model change needs a re-embed.
+Roll the API onto the new model first, then re-embed every schema from inside the new pod:
+
+```bash
+kubectl -n hindsight exec deploy/hindsight-api -- hindsight-admin reembed --all-schemas
+kubectl -n hindsight exec deploy/hindsight-api -- hindsight-admin reembed --all-schemas --finish
+```
+
+Recall compares new-model queries with old vectors until the first command finishes.
+Both commands are resumable. Avoid other rollouts while they run.
 
 ## Rollout checks
 
