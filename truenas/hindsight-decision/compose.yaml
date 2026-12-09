@@ -1,0 +1,24 @@
+---
+services:
+  decision:
+    image: hindsight-decision:1127-cu124-tls
+    pull_policy: never
+    user: "65532:65532"
+    restart: unless-stopped
+    ports:
+      - "${MOLE_DECISION_BIND_IP:?set the private bind address}:18089:8000"
+    volumes:
+      - /mnt/tank/hindsight-decision/runtime:/run/hindsight-decision:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
+    cpus: 3
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
