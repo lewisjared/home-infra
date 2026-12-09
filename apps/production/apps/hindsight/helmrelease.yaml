@@ -59,7 +59,7 @@ spec:
         HINDSIGHT_API_LLM_CHATGPT_HOME: /home/hindsight/.cache/chatgpt
         HINDSIGHT_API_SKIP_LLM_VERIFICATION: "true"
         HINDSIGHT_API_LLM_MAX_CONCURRENT: "4"
-        # Per-operation caps sit under the global 4, so reflect keeps a slot while retain and consolidation run.
+        # Caps sit under the global 4. Retain alone cannot fill it, so reflect waits less during a backfill.
         HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT: "3"
         HINDSIGHT_API_CONSOLIDATION_LLM_MAX_CONCURRENT: "1"
         # Extraction and consolidation gain little from reasoning, and it costs plan usage and latency.
