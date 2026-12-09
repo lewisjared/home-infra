@@ -30,7 +30,9 @@ is not backed up. Initial startup may need outbound access to Hugging Face.
 Retrieval uses local CPU models.
 Extraction, consolidation, reflection and page refreshes use OpenAI `gpt-6-luna`
 on the owner's personal ChatGPT plan, through Hindsight's `chatgpt` provider (OAuth, no API key).
-Memory content leaves the cluster for OpenAI.
+Memory content leaves the cluster for OpenAI. When configured, reflect also sends selected evidence
+and decision questions to the [private Mole GPU service](../../../../truenas/hindsight-decision/README.md).
+Mole returns scores or yes/no decisions, not generated prose. OpenAI still writes the answer.
 The plan's usage limit is shared with Codex and other apps; when it is reached,
 Hindsight defers retain and consolidation and retries later.
 

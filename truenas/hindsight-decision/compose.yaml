@@ -1,10 +1,10 @@
 ---
 services:
   decision:
-    image: hindsight-decision:1127-cu124
+    image: hindsight-decision:1127-cu124-tls
     pull_policy: never
+    user: "65532:65532"
     restart: unless-stopped
-    entrypoint: [python, /run/hindsight-decision/serve-tls.py]
     ports:
       - "${MOLE_DECISION_BIND_IP:?set the private bind address}:18089:8000"
     volumes:

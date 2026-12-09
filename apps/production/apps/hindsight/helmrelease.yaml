@@ -20,33 +20,34 @@ spec:
               kind: Deployment
               name: hindsight-api
             patch: |
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: HINDSIGHT_API_REFLECT_DECISION_MODEL_API_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: hindsight-mole-decision
-                      key: bearer
-                      optional: true
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER
-                  valueFrom:
-                    secretKeyRef:
-                      name: hindsight-mole-decision
-                      key: provider
-                      optional: true
-              - op: add
-                path: /spec/template/spec/containers/0/env/-
-                value:
-                  name: HINDSIGHT_API_REFLECT_DECISION_MODEL_BASE_URL
-                  valueFrom:
-                    secretKeyRef:
-                      name: hindsight-mole-decision
-                      key: endpoint
-                      optional: true
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: hindsight-api
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: api
+                        env:
+                          - name: HINDSIGHT_API_REFLECT_DECISION_MODEL_API_KEY
+                            valueFrom:
+                              secretKeyRef:
+                                name: hindsight-mole-decision
+                                key: bearer
+                                optional: true
+                          - name: HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER
+                            valueFrom:
+                              secretKeyRef:
+                                name: hindsight-mole-decision
+                                key: provider
+                                optional: true
+                          - name: HINDSIGHT_API_REFLECT_DECISION_MODEL_BASE_URL
+                            valueFrom:
+                              secretKeyRef:
+                                name: hindsight-mole-decision
+                                key: endpoint
+                                optional: true
   values:
     existingSecret: hindsight-runtime
     # The chart adds POSTGRES_PASSWORD from existingSecret before this variable.
@@ -99,7 +100,7 @@ spec:
       # Keep system roots for the existing OpenAI writer. The Mole CA directory
       # is read by OpenSSL via its subject-hash filename.
       env:
-        # One model for every operation, on the owner's ChatGPT plan (Sign in with ChatGPT).
+        # The generative writer uses the owner's ChatGPT plan (Sign in with ChatGPT).
         # The server starts without a login; LLM calls fail until the README sign-in is done.
         HINDSIGHT_API_LLM_PROVIDER: chatgpt
         HINDSIGHT_API_LLM_MODEL: gpt-6-luna
