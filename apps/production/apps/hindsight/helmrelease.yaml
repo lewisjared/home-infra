@@ -108,6 +108,8 @@ spec:
         HINDSIGHT_API_LLM_CHATGPT_HOME: /home/hindsight/.cache/chatgpt
         HINDSIGHT_API_SKIP_LLM_VERIFICATION: "true"
         HINDSIGHT_API_LLM_MAX_CONCURRENT: "4"
+        # Unset, gpt-6-luna drifts into other languages during extraction and consolidation.
+        HINDSIGHT_API_LLM_OUTPUT_LANGUAGE: English
         # A per-call override avoids changing background refresh's deadline or reasoning.
         HINDSIGHT_API_REFLECT_LLM_TIMEOUT: "80"
         HINDSIGHT_API_EMBEDDINGS_PROVIDER: local

@@ -33,6 +33,8 @@ on the owner's personal ChatGPT plan, through Hindsight's `chatgpt` provider (OA
 Memory content leaves the cluster for OpenAI. When configured, reflect also sends selected evidence
 and decision questions to the [private Mole GPU service](../../../../truenas/hindsight-decision/README.md).
 Mole returns scores or yes/no decisions, not generated prose. OpenAI still writes the answer.
+`HINDSIGHT_API_LLM_OUTPUT_LANGUAGE` makes every bank write facts, observations and answers in English,
+translating non-English input.
 The plan's usage limit is shared with Codex and other apps; when it is reached,
 Hindsight defers retain and consolidation and retries later.
 
