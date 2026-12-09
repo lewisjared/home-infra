@@ -28,6 +28,25 @@ spec:
                     secretKeyRef:
                       name: hindsight-mole-decision
                       key: bearer
+                      optional: true
+              - op: add
+                path: /spec/template/spec/containers/0/env/-
+                value:
+                  name: HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER
+                  valueFrom:
+                    secretKeyRef:
+                      name: hindsight-mole-decision
+                      key: provider
+                      optional: true
+              - op: add
+                path: /spec/template/spec/containers/0/env/-
+                value:
+                  name: HINDSIGHT_API_REFLECT_DECISION_MODEL_BASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: hindsight-mole-decision
+                      key: endpoint
+                      optional: true
   values:
     existingSecret: hindsight-runtime
     # The chart adds POSTGRES_PASSWORD from existingSecret before this variable.
@@ -69,6 +88,7 @@ spec:
         - name: mole-decision-ca
           secret:
             secretName: hindsight-mole-decision
+            optional: true
             items:
               - key: ca.pem
                 path: fb71a0a3.0
@@ -96,14 +116,13 @@ spec:
         HINDSIGHT_API_RERANKER_LOCAL_MODEL: hindsight-ai/hs-rerank-1
         # Recall already avoids generative calls; keep the CPU cross-encoder.
         HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER: none
-        HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER: hindsight
-        HINDSIGHT_API_REFLECT_DECISION_MODEL_BASE_URL: https://10.10.20.20:18089
         HINDSIGHT_API_REFLECT_DECISION_MODEL_MODEL: hs-decide-1-flash
         HINDSIGHT_API_DECISION_MODEL_TOKENIZER: hs-decide-1-flash
         HINDSIGHT_API_MENTAL_MODEL_REFRESH_USE_DECISION_MODEL: "false"
         HINDSIGHT_API_MENTAL_MODEL_DELTA_USE_DECISION_MODEL: "false"
         HINDSIGHT_API_DECISION_MODEL_MAX_REQUEST_TOKENS: "8192"
-        HINDSIGHT_API_DECISION_MODEL_MAX_CONCURRENT: "2"
+        # One in-flight request: Mole's single worker showed no meaningful gain at 2–4.
+        HINDSIGHT_API_DECISION_MODEL_MAX_CONCURRENT: "1"
         HINDSIGHT_API_DECISION_MODEL_TIMEOUT: "5"
         SSL_CERT_DIR: /usr/lib/ssl/certs:/etc/ssl/mole-decision
         HINDSIGHT_API_TENANT_EXTENSION: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension

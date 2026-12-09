@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     entrypoint: [python, /run/hindsight-decision/serve-tls.py]
     ports:
-      - "10.10.20.20:18089:8000"
+      - "${MOLE_DECISION_BIND_IP:?set the private bind address}:18089:8000"
     volumes:
       - /mnt/tank/hindsight-decision/runtime:/run/hindsight-decision:ro
     read_only: true
