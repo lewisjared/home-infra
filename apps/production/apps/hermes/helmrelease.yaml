@@ -64,6 +64,7 @@ spec:
               PYTHONPATH: ""
               PYTHONNOUSERSITE: "1"
               PATH: /opt/data/bin:/opt/data/home/.local/bin:/opt/hermes/bin:/opt/hermes/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              CLAUDE_SUBSCRIPTION_DIRECTSDK_COMMAND: /opt/data/.local/bin/claude
               # Gateway mode blocks private-network URL fetches by default.
               # Allow them so the agent can inspect in-cluster service URLs
               # while debugging, in addition to normal internet/GitHub access.
