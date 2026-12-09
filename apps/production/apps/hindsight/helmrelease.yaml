@@ -70,6 +70,14 @@ spec:
     api:
       replicaCount: 1
       automountServiceAccountToken: false
+      # Recall time is CPU-bound cross-encoder reranking, which scales with cores.
+      resources:
+        limits:
+          cpu: "4"
+          memory: 4Gi
+        requests:
+          cpu: "1"
+          memory: 1Gi
       strategy:
         type: Recreate
       service:
@@ -126,6 +134,10 @@ spec:
         HINDSIGHT_API_RERANKER_PROVIDER: local
         HINDSIGHT_API_RERANKER_LOCAL_MODEL: hindsight-ai/hs-rerank-1
         HINDSIGHT_API_RERANKER_LOCAL_BUCKET_BATCHING: "true"
+        # Hermes recalls at low budget. Rerank cost is linear in candidates (default 300).
+        HINDSIGHT_API_RERANKER_MAX_CANDIDATES_LOW: "100"
+        # One rerank at a time uses every core, so queued recalls finish in order instead of all timing out.
+        HINDSIGHT_API_RERANKER_LOCAL_MAX_CONCURRENT: "1"
         # Recall already avoids generative calls; keep the CPU cross-encoder.
         HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER: none
         HINDSIGHT_API_REFLECT_DECISION_MODEL_MODEL: hs-decide-1-flash
