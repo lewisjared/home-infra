@@ -59,7 +59,14 @@ spec:
         HINDSIGHT_API_LLM_CHATGPT_HOME: /home/hindsight/.cache/chatgpt
         HINDSIGHT_API_SKIP_LLM_VERIFICATION: "true"
         HINDSIGHT_API_LLM_MAX_CONCURRENT: "4"
+        # A per-call override avoids changing background refresh's deadline or reasoning.
+        HINDSIGHT_API_REFLECT_LLM_TIMEOUT: "80"
         HINDSIGHT_API_EMBEDDINGS_PROVIDER: local
+        # Keep the current vector space until a separately tested embedding migration.
+        HINDSIGHT_API_EMBEDDINGS_LOCAL_MODEL: BAAI/bge-small-en-v1.5
         HINDSIGHT_API_RERANKER_PROVIDER: local
+        HINDSIGHT_API_RERANKER_LOCAL_MODEL: hindsight-ai/hs-rerank-1
+        # Recall already avoids generative calls; keep the CPU cross-encoder.
+        HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER: none
         HINDSIGHT_API_TENANT_EXTENSION: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
         HINDSIGHT_API_MCP_ENABLED: "false"
