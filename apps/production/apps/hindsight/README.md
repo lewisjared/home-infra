@@ -31,6 +31,8 @@ Retrieval uses local CPU models.
 Extraction, consolidation, reflection and page refreshes use OpenAI `gpt-6-luna`
 on the owner's personal ChatGPT plan, through Hindsight's `chatgpt` provider (OAuth, no API key).
 Memory content leaves the cluster for OpenAI.
+`HINDSIGHT_API_LLM_OUTPUT_LANGUAGE` makes every bank write facts, observations and answers in English,
+translating non-English input.
 The plan's usage limit is shared with Codex and other apps; when it is reached,
 Hindsight defers retain and consolidation and retries later.
 
