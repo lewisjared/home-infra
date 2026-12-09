@@ -1,0 +1,24 @@
+---
+services:
+  decision:
+    image: hindsight-decision:1127-cu124
+    pull_policy: never
+    restart: unless-stopped
+    entrypoint: [python, /run/hindsight-decision/serve-tls.py]
+    ports:
+      - "10.10.20.20:18089:8000"
+    volumes:
+      - /mnt/tank/hindsight-decision/runtime:/run/hindsight-decision:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
+    cpus: 3
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]

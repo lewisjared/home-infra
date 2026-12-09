@@ -13,6 +13,21 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: hindsight
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: hindsight-api
+            patch: |
+              - op: add
+                path: /spec/template/spec/containers/0/env/-
+                value:
+                  name: HINDSIGHT_API_REFLECT_DECISION_MODEL_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: hindsight-mole-decision
+                      key: bearer
   values:
     existingSecret: hindsight-runtime
     # The chart adds POSTGRES_PASSWORD from existingSecret before this variable.
@@ -50,6 +65,19 @@ spec:
           enabled: true
           storageClass: rook-ceph-block-ephemeral
           size: 5Gi
+      extraVolumes:
+        - name: mole-decision-ca
+          secret:
+            secretName: hindsight-mole-decision
+            items:
+              - key: ca.pem
+                path: fb71a0a3.0
+      extraVolumeMounts:
+        - name: mole-decision-ca
+          mountPath: /etc/ssl/mole-decision
+          readOnly: true
+      # Keep system roots for the existing OpenAI writer. The Mole CA directory
+      # is read by OpenSSL via its subject-hash filename.
       env:
         # One model for every operation, on the owner's ChatGPT plan (Sign in with ChatGPT).
         # The server starts without a login; LLM calls fail until the README sign-in is done.
@@ -68,5 +96,15 @@ spec:
         HINDSIGHT_API_RERANKER_LOCAL_MODEL: hindsight-ai/hs-rerank-1
         # Recall already avoids generative calls; keep the CPU cross-encoder.
         HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER: none
+        HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER: hindsight
+        HINDSIGHT_API_REFLECT_DECISION_MODEL_BASE_URL: https://10.10.20.20:18089
+        HINDSIGHT_API_REFLECT_DECISION_MODEL_MODEL: hs-decide-1-flash
+        HINDSIGHT_API_DECISION_MODEL_TOKENIZER: hs-decide-1-flash
+        HINDSIGHT_API_MENTAL_MODEL_REFRESH_USE_DECISION_MODEL: "false"
+        HINDSIGHT_API_MENTAL_MODEL_DELTA_USE_DECISION_MODEL: "false"
+        HINDSIGHT_API_DECISION_MODEL_MAX_REQUEST_TOKENS: "8192"
+        HINDSIGHT_API_DECISION_MODEL_MAX_CONCURRENT: "2"
+        HINDSIGHT_API_DECISION_MODEL_TIMEOUT: "5"
+        SSL_CERT_DIR: /usr/lib/ssl/certs:/etc/ssl/mole-decision
         HINDSIGHT_API_TENANT_EXTENSION: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
         HINDSIGHT_API_MCP_ENABLED: "false"
