@@ -59,7 +59,8 @@ which prints account, scopes and expiry but no token values.
 ### Changing the embedding model
 
 Stored vectors belong to the model that wrote them, so a model change needs a re-embed.
-Roll the API onto the new model first, then re-embed every schema from inside the new pod:
+When the new model has the same dimension as the old one, roll the API onto it first,
+then re-embed every schema from inside the new pod:
 
 ```bash
 kubectl -n hindsight exec deploy/hindsight-api -- hindsight-admin reembed --all-schemas
@@ -68,6 +69,11 @@ kubectl -n hindsight exec deploy/hindsight-api -- hindsight-admin reembed --all-
 
 Recall compares new-model queries with old vectors until the first command finishes.
 Both commands are resumable. Avoid other rollouts while they run.
+
+A model with another dimension must go the other way round, because the API cannot start against vectors
+of the wrong size. Run the first command in the old pod with the new model's
+`HINDSIGHT_API_EMBEDDINGS_*` variables set on `kubectl exec`, roll the API onto the new model,
+then run `--finish`.
 
 ## Rollout checks
 
