@@ -102,14 +102,15 @@ spec:
                 enabled: false
               startup:
                 enabled: false
-            # Docs recommend 2-4Gi; Chromium (bundled Playwright) is the memory
-            # hog. Floor of 1Gi is fine without browser tools.
+            # Docs recommend 2-4Gi for chat alone.
+            # Kanban workers and subagents run test suites and Chromium in this container,
+            # and 4Gi was OOMKilled repeatedly with two concurrent workers.
             resources:
               requests:
                 cpu: 100m
-                memory: 1Gi
+                memory: 2Gi
               limits:
-                memory: 4Gi
+                memory: 12Gi
 
           # Docker-in-Docker sidecar for local Docker builds/tests from Hermes.
           # This mirrors the ARC runner DinD pattern, but exposes only /var/run
