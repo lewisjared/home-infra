@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+FROM python:3.15-slim-bookworm@sha256:703fe652e2a2e47adbeaad9e7513221004a80f013c7c2e01a5ddccf2854c43cc
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN python -m pip install --index-url https://download.pytorch.org/whl/cu124 \
     --extra-index-url https://pypi.org/simple 'torch==2.6.0+cu124' 'huggingface-hub==1.15.0'
