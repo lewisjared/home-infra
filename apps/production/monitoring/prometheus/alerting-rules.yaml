@@ -11,6 +11,19 @@ spec:
   groups:
     - name: node-alerts
       rules:
+        # A single process can be killed without a container restart.
+        - alert: HostOOMKill
+          expr: increase(node_vmstat_oom_kill{instance=~"talos-master-.*"}[10m]) > 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Kernel OOM kill on {{ $labels.instance }}"
+            description: >-
+              The kernel killed one or more processes for memory in the last
+              10 minutes. Check the Talos kernel log for the affected cgroup
+              and correlate with pod memory usage on {{ $labels.instance }}.
+
         - alert: NodeDown
           expr: up{job="node-exporter"} == 0
           for: 5m

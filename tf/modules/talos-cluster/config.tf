@@ -59,6 +59,9 @@ locals {
         # Kubelet image GC — defaults (85%/80%)
         kubelet = {
           extraConfig = {
+            # Node-wide on cgroup v2. Let the Actions runner and pytest controller
+            # report a killed worker instead of losing the entire container.
+            singleProcessOOMKill        = true
             imageGCHighThresholdPercent = 75
             imageGCLowThresholdPercent  = 65
           }
