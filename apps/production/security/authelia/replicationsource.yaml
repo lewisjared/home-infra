@@ -6,7 +6,8 @@ metadata:
 spec:
   sourcePVC: authelia
   trigger:
-    schedule: "0 16 * * *"
+    # 14:00 UTC leaves at least two hours before the 03:00 Melbourne ZFS snapshot.
+    schedule: "0 2,14 * * *"
   kopia:
     accessModes:
       - ReadWriteOnce
@@ -25,6 +26,7 @@ spec:
     parallelism: 2
     repository: volsync-secret
     retain:
+      latest: 4
       daily: 7
     storageClassName: rook-ceph-block-ephemeral
     volumeSnapshotClassName: csi-ceph-blockpool
