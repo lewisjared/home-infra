@@ -16,10 +16,15 @@ This page covers the data that git cannot recreate.
 Only volumes with a configured backup reach this offsite copy. Ceph replication alone cannot recover a deleted volume.
 The offsite leg is documented in [truenas/offsite-backup/README.md](../truenas/offsite-backup/README.md).
 
+Vela manages its own backups in `deploy/production`. Its daily 04:00 UTC base backup
+and continuous WAL archive use `tank/backups/k8s/vela-barman` with 30 days of retention.
+At 12:00 UTC it copies current event log objects to `tank/backups/k8s/vela-eventlog`.
+Both directories travel offsite with the next daily snapshot.
+
 ### Deliberately not backed up
 
 - `tank/media`, because it can be downloaded again.
-- climate-ref, vela and the runner caches, because they are work data or rebuildable.
+- climate-ref, Vela scratch data and the runner caches, because they are work data or rebuildable.
 - `tank/backups/timemachine`, because the laptop has its own offsite backup.
 - Prometheus, Loki and Tempo data, because it is high-churn and the dashboards are in git.
 
@@ -45,14 +50,15 @@ Authelia keeps its own `apps/production/security/authelia/replicationsource.yaml
 
 Volumes managed by this repository:
 
-| Namespace        | ReplicationSources                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `media`          | bazarr, calibre-web-automated, jellyfin-config, jellyseerr, prowlarr, qbittorrent-config, radarr, sabnzbd, sonarr, tdarr-config |
-| `authelia`       | authelia                                                                                                                        |
-| `hermes`         | hermes-config                                                                                                                   |
-| `hermes-build`   | hermes-build                                                                                                                    |
-| `home-assistant` | home-assistant                                                                                                                  |
-| `unifi`          | unifi                                                                                                                           |
+| Namespace        | ReplicationSources                                                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------               |
+| `media`          | bazarr, calibre-web-automated, jellyfin-config, jellyseerr, prowlarr, qbittorrent-config, radarr, sabnzbd, sonarr, tdarr-config, tdarr-server |
+| `esphome`        | esphome                                                                                                                                       |
+| `authelia`       | authelia                                                                                                                                      |
+| `hermes`         | hermes-config                                                                                                                                 |
+| `hermes-build`   | hermes-build                                                                                                                                  |
+| `home-assistant` | home-assistant                                                                                                                                |
+| `unifi`          | unifi                                                                                                                                         |
 
 Check the live list with `kubectl get replicationsource -A`.
 
