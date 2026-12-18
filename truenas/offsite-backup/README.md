@@ -20,8 +20,9 @@ Protection on the B2 side:
 
 | Time                   | What                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------- |
+| 00:00 / 01:00          | VolSync starts at 14:00 UTC (midnight AEST or 01:00 AEDT) and repeats 12 hours later.             |
 | 02:00                  | TrueNAS takes the `daily-*` snapshot of `tank/photos`.                                            |
-| 03:00                  | TrueNAS takes the `daily-*` snapshot of `tank/backups/k8s`, after VolSync finishes.               |
+| 03:00                  | TrueNAS snapshots `tank/backups/k8s` with the completed VolSync backups.                          |
 | 04:00                  | The app snapshots both sources to B2, then runs Kopia full maintenance. A failure retries hourly. |
 | 15th, after the backup | The drill reads 2% of file contents back from B2 and checks their hashes.                         |
 

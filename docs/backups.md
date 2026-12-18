@@ -8,13 +8,12 @@ This page covers the data that git cannot recreate.
 
 | Layer                | Protects                                      | Lands on                                   | Retention                                                                          |
 | -------------------- | --------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
-| VolSync              | App PVCs on Ceph                              | `tank/backups/k8s` on mole                 | 30 daily, 6 monthly                                                                |
+| VolSync              | App PVCs on Ceph                              | `tank/backups/k8s` on mole                 | 4 latest, 30 daily, 6 monthly (Authelia keeps 4 latest and 7 daily)                |
 | CloudNativePG barman | Postgres, with WAL for point-in-time recovery | `tank/backups/k8s/postgres-barman` on mole | 30 days                                                                            |
 | ZFS snapshots        | Immich photos and the backup datasets         | mole                                       | see [the snapshot tasks](../truenas/offsite-backup/README.md#1-zfs-snapshot-tasks) |
 | Offsite              | Photos and everything in `tank/backups/k8s`   | Backblaze B2 EU Central                    | 30 daily, 8 weekly, 12 monthly                                                     |
 
-So the Immich library, the Immich database and all app state each exist live, as local snapshots on mole,
-and as an encrypted offsite copy.
+Only volumes with a configured backup reach this offsite copy. Ceph replication alone cannot recover a deleted volume.
 The offsite leg is documented in [truenas/offsite-backup/README.md](../truenas/offsite-backup/README.md).
 
 ### Deliberately not backed up
@@ -28,7 +27,10 @@ The offsite leg is documented in [truenas/offsite-backup/README.md](../truenas/o
 
 VolSync (perfectra1n fork with Kopia, `apps/production/core/volsync/`) snapshots each PVC through the
 `csi-ceph-blockpool` VolumeSnapshotClass and writes it with Kopia to `10.10.20.20:/mnt/tank/backups/k8s`.
-It runs daily at 16:00 UTC, which is 02:00 or 03:00 in Melbourne depending on daylight saving.
+VolSync runs at 02:00 and 14:00 UTC. The second run starts at midnight AEST or 01:00 AEDT,
+at least two hours before TrueNAS snapshots the backup dataset at 03:00 Melbourne time.
+The daily B2 job starts at 04:00 and reads that snapshot. A late or failed sync can miss the cutoff.
+Kopia keeps the four most recent recovery points alongside the daily and monthly history.
 
 Most apps get their ReplicationSource from the shared component `components/volsync`.
 The app's Flux Kustomization (`ks.yaml`) lists the component and sets substitutions:
@@ -41,13 +43,14 @@ The app's Flux Kustomization (`ks.yaml`) lists the component and sets substituti
 
 Authelia keeps its own `apps/production/security/authelia/replicationsource.yaml`.
 
-Backed up today:
+Volumes managed by this repository:
 
 | Namespace        | ReplicationSources                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `media`          | bazarr, calibre-web-automated, jellyfin-config, jellyseerr, prowlarr, qbittorrent-config, radarr, sabnzbd, sonarr, tdarr-config |
 | `authelia`       | authelia                                                                                                                        |
-| `hermes`         | hermes                                                                                                                          |
+| `hermes`         | hermes-config                                                                                                                   |
+| `hermes-build`   | hermes-build                                                                                                                    |
 | `home-assistant` | home-assistant                                                                                                                  |
 | `unifi`          | unifi                                                                                                                           |
 
@@ -69,7 +72,7 @@ shows sync status, missed intervals, duration, repository connectivity and Kopia
 
 ## Postgres
 
-Both CNPG clusters archive WAL continuously and take a daily base backup through the s3proxy in the
+The `postgres` and `immich-postgres` clusters archive WAL continuously and take a daily base backup through the s3proxy in the
 `database` namespace, which stores it on the `postgres-barman` NFS volume.
 
 | Cluster               | Base backup (UTC) |
