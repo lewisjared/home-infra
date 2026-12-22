@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: dashboard
-          image: images.hindsight.ai/hindsight-control-plane:1.3.1@sha256:f3ebcf07073f7e18345907b8ee0776066f05ae46b40f01af3568fe0db217532c
+          image: images.hindsight.ai/hindsight-control-plane:1.4.0@sha256:39ddcb8db37ac7c94028b421b6fd3ea07fdbbebdd18e0397d738e11da53444b5
           ports:
             - name: http
               containerPort: 3000
