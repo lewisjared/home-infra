@@ -11,6 +11,8 @@ spec:
     name: app-template
     namespace: flux-system
   maxHistory: 3
+  # Bounded by the 12.x database migration, which must not be interrupted or rolled back.
+  timeout: 1h
   install:
     createNamespace: true
     remediation:
@@ -42,7 +44,7 @@ spec:
           main:
             image:
               repository: jellyfin/jellyfin
-              tag: 10.11.11@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db
+              tag: "12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771"
             env:
               TZ: Australia/Melbourne
               JELLYFIN_PublishedServerUrl: https://jellyfin.home.lewelly.com
@@ -62,7 +64,7 @@ spec:
               startup:
                 enabled: true
                 spec:
-                  failureThreshold: 30
+                  failureThreshold: 360
                   periodSeconds: 10
             resources:
               requests:
