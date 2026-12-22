@@ -12,7 +12,7 @@
     "managerFilePatterns": ["/infrastructure/.+\\.yaml$/", "/apps/.+\\.yaml$/"]
   },
   "flux": {
-    "managerFilePatterns": ["/clusters/.+\\.yaml$/"]
+    "managerFilePatterns": ["/apps/.+\\.yaml$/", "/clusters/.+\\.yaml$/"]
   },
   "customManagers": [
     {
@@ -29,6 +29,29 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Chart versions are pinned by tag, not digest",
+      "matchManagers": ["flux"],
+      "pinDigests": false
+    },
+    {
+      "description": "Jellyfin moved from three-part (10.11.11) to two-part (12.4) tags, which docker versioning never compares. Skips the date-stamped nightly tags",
+      "matchPackageNames": ["jellyfin/jellyfin"],
+      "versioning": "loose",
+      "allowedVersions": "/^\\d{1,3}\\.\\d+(\\.\\d+)?$/"
+    },
+    {
+      "description": "Traefik 3.7+ needs Gateway API CRDs v1.5.1+, set by gateway_api_version in tf/modules/talos-cluster",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["traefik", "docker.io/traefik"],
+      "allowedVersions": "<3.7"
+    },
+    {
+      "description": "Traefik chart 40+ defaults to Traefik 3.7, see the rule above",
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["traefik"],
+      "allowedVersions": "<40"
+    },
     {
       "description": "Track release tags only: plain for Build, -desktop for Miso. Skips canary, rc and the old vYYYY.M.D tags",
       "matchPackageNames": ["docker.io/nousresearch/hermes-agent"],
