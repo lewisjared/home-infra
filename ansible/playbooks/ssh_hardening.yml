@@ -1,0 +1,6 @@
+---
+- name: Restrict SSH to key authentication
+  hosts: proxmox:technitium
+  serial: 1
+  roles:
+    - ssh_hardening
