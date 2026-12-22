@@ -1,0 +1,18 @@
+---
+# Fails without a valid key, before passwords are turned off.
+- name: Check that root has a valid authorised key
+  ansible.builtin.command:
+    cmd: ssh-keygen -l -f /root/.ssh/authorized_keys
+  changed_when: false
+  check_mode: false
+
+# The included files are read before the main file, and sshd keeps the first value it sees.
+- name: Disable password logins
+  ansible.builtin.copy:
+    src: 10-hardening.conf
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd
