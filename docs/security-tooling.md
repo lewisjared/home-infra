@@ -41,7 +41,7 @@ zero if nothing else uses it.
 | Pod Security Admission | Labels on some namespaces                     | Missing on `climate-ref` and most apps; no reporting |
 | Network policy         | Cilium, a few namespaces                      | No default-deny; no flow retention                   |
 | Network visibility     | Hubble relay + UI                             | Flows are live only, nothing is stored or alerted on |
-| Logs                   | Alloy -> Loki (pod logs, cluster events)      | kube-apiserver audit log is not collected            |
+| Logs                   | Alloy -> Loki (pod logs, cluster events)      | Audit log pipeline points at the wrong path          |
 | Metrics + alerting     | Prometheus, Alertmanager, `components/alerts` | No security alerts                                   |
 | Image updates          | Renovate, pinned digests for app-template     | No vulnerability scanning, no signature verification |
 | Immutable OS           | Talos (no SSH, read-only rootfs, API only)    | Strong baseline; Proxmox hosts are ordinary Debian   |
@@ -69,11 +69,20 @@ Talos enables kube-apiserver auditing by default: a built-in Metadata-level poli
 `/var/log/audit/kube/kube-apiserver.log` on each control-plane node.
 The policy is configurable with `cluster.apiServer.auditPolicy` in the machine config
 (`tf/modules/talos-cluster/config.tf`, `controlplane_patches`).
-Today those files rotate on the node and are never shipped.
+They rotate at 100 MB, keep ten files and expire after 30 days, so they need shipping off the node.
+
+`apps/production/monitoring/alloy/k8s-monitoring.yaml` already has an `alloy-logs` block that tails audit logs into
+Loki as `job="kubernetes-audit"`, but it mounts `/var/log/kubernetes/audit`, the kubeadm path.
+On Talos that directory does not exist (`DirectoryOrCreate` makes an empty one), so the pipeline most likely ships
+nothing. The fix:
+
+- Change the `hostPath` and the `__path__` glob to `/var/log/audit/kube`.
+- Add `DAC_READ_SEARCH` to the alloy-logs container, because Talos writes the files as `nobody`.
+- Check in Grafana that `{job="kubernetes-audit"}` returns lines.
 
 | Option                                         | Notes                                                                                                                                                                                                        |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Alloy tails the audit file into Loki (rec)** | Add a `hostPath` mount of `/var/log/audit/kube` on control-plane nodes to the existing k8s-monitoring Alloy config. No new component. Retention is Loki's.                                                   |
+| **Alloy tails the audit file into Loki (rec)** | Fix the existing pipeline as above. No new component. Retention is Loki's.                                                                                                                                   |
 | Audit webhook to Falco `k8saudit` plugin       | Real-time rule evaluation on API events, but needs `audit-webhook-config-file` wired through Talos `extraArgs` and an extra volume. More moving parts.                                                       |
 | Talos `machine.logging.destinations`           | Ships Talos service logs (apid, machined, kubelet) as JSON over TCP/UDP. Worth adding to Alloy as a receiver at the same time: Talos has no journald, so Alloy's `nodeLogs` collects little or nothing here. |
 
@@ -179,7 +188,7 @@ Ordered by value for effort. Each step is a new component under `apps/production
 
 | Step | Change                                                                                                       | Effort | Covers |
 | ---- | ------------------------------------------------------------------------------------------------------------ | ------ | ------ |
-| 1    | Ship kube-apiserver audit logs and Talos service logs to Loki (Alloy, Talos patch)                           | S      | 1, 8   |
+| 1    | Fix the Alloy audit log path; ship Talos service logs to Loki (Alloy, Talos patch)                           | S      | 1, 8   |
 | 2    | Falco + Falcosidekick, with Climate-REF and runner rules, alerts to Alertmanager                             | M      | 2, 8   |
 | 3    | Trivy Operator with the `k8s-pss-baseline` and `k8s-nsa` compliance reports                                  | S      | 3, 4   |
 | 4    | PSA labels on every namespace; default-deny CiliumNetworkPolicy for `climate-ref`; confirm BinderHub is gone | S      | 5, 6   |
