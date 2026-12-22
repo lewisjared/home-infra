@@ -84,10 +84,27 @@ spec:
 
     service:
       main:
+        # Both HTTPRoutes use this name. The chart renames it once there is a second service.
+        forceRename: home-assistant
         controller: main
         ports:
           http:
             port: *port
+      ocpp:
+        controller: main
+        type: LoadBalancer
+        # Cilium does not apply the source ranges to node ports.
+        allocateLoadBalancerNodePorts: false
+        # OCPP here is unencrypted, so only the two NexBlue devices may connect.
+        loadBalancerSourceRanges:
+          - 10.16.0.229/32
+          - 10.16.0.230/32
+        annotations:
+          # Stored in the charger as its server address, so it must not change.
+          io.cilium/lb-ipam-ips: 10.10.20.212
+        ports:
+          ocpp:
+            port: 9000
 
     persistence:
       config:
