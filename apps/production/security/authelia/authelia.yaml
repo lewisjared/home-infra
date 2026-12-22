@@ -156,41 +156,9 @@ spec:
           - domain: openclaw.home.lewelly.com
             policy: one_factor
 
-          # Headlamp - admins only
-          - domain: headlamp.home.lewelly.com
-            policy: one_factor
-            subject:
-              - "group:admins"
-
           # Home Assistant - bypass (built-in auth, mobile app needs direct API/websocket)
           - domain: ha.home.lewelly.com
             policy: bypass
-
-          # Home Assistant code editor - admins only
-          - domain: code-server.home.lewelly.com
-            policy: one_factor
-            subject:
-              - "group:admins"
-
-          # ESPHome dashboard - admins only
-          - domain: esphome.home.lewelly.com
-            policy: one_factor
-            subject:
-              - "group:admins"
-
-          # Hermes dashboard - admins only (agent admin plane)
-          - domain: hermes.home.lewelly.com
-            policy: one_factor
-            subject:
-              - "group:admins"
-
-          # UniFi controller - admins only
-          - domain: unifi.home.lewelly.com
-            policy: one_factor
-            subject:
-              - "group:admins"
-          - domain: unifi.home.lewelly.com
-            policy: deny
 
           # Date Jar - any authenticated user (forward-auth on the app route)
           - domain: date-jar.home.lewelly.com
@@ -208,12 +176,39 @@ spec:
           - domain: hindsight.home.lewelly.com
             policy: deny
 
-          # All other apps - bypass (temporary)
+          # Infrastructure and download tools - admins only
+          - domain: &admin_hosts
+              - alertmanager.home.lewelly.com
+              - bazarr.home.lewelly.com
+              - code-server.home.lewelly.com
+              - esphome.home.lewelly.com
+              - flower.climate-ref.home.lewelly.com
+              - headlamp.home.lewelly.com
+              - hermes.home.lewelly.com
+              - hubble.home.lewelly.com
+              - prometheus.home.lewelly.com
+              - prowlarr.home.lewelly.com
+              - pve.home.lewelly.com
+              - qbittorrent.home.lewelly.com
+              - radarr.home.lewelly.com
+              - sabnzbd.home.lewelly.com
+              - sonarr.home.lewelly.com
+              - tdarr.home.lewelly.com
+              - traefik.home.lewelly.com
+              - unifi.home.lewelly.com
+            policy: one_factor
+            subject:
+              - "group:admins"
+          # Stops a signed-in non-admin falling through to the wildcard rule.
+          - domain: *admin_hosts
+            policy: deny
+
+          # All other apps - any signed-in user
           # Note: *.domain matches subdomains but not apex, so both are needed
-          - domain: home.lewelly.com
-            policy: bypass
-          - domain: "*.home.lewelly.com"
-            policy: bypass
+          - domain:
+              - home.lewelly.com
+              - "*.home.lewelly.com"
+            policy: one_factor
 
           # Public (cloudflared tunnel) hosts. Default-policy=deny, so each
           # public host must be listed explicitly.
