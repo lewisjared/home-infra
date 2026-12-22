@@ -16,11 +16,13 @@ spec:
       memoryLimit: 16Gi
       dind: true
       serviceAccount: arc-vela-runner
+      untrusted: true
     - name: vela-small
       repo: lewisjared/vela
       githubSecret: github-app-vela-runtime
       maxRunners: 8
       memoryLimit: 8Gi
+      untrusted: true
     - name: orchestrate
       repo: lewisjared/orchestrate
       githubSecret: github-app-vela-runtime

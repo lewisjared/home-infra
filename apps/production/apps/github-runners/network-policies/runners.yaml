@@ -1,5 +1,5 @@
 ---
-# Runner pods execute pull request code from public repositories, so they are treated as
+# Runner pods execute pull request code, so they are treated as
 # untrusted. Nothing in the cluster should be able to open a connection into them.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
