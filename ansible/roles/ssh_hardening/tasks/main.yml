@@ -1,13 +1,10 @@
 ---
-- name: Read root's authorised keys
-  ansible.builtin.slurp:
-    src: /root/.ssh/authorized_keys
-  register: ssh_hardening_keys
-
-- name: Refuse to continue without an authorised key
-  ansible.builtin.assert:
-    that: (ssh_hardening_keys.content | b64decode) is search('(?m)^(ssh|ecdsa|sk)-')
-    fail_msg: root has no authorised key, so disabling passwords would lock out SSH.
+# Fails without a valid key, before passwords are turned off.
+- name: Check that root has a valid authorised key
+  ansible.builtin.command:
+    cmd: ssh-keygen -l -f /root/.ssh/authorized_keys
+  changed_when: false
+  check_mode: false
 
 # The included files are read before the main file, and sshd keeps the first value it sees.
 - name: Disable password logins
