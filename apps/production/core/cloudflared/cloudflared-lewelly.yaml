@@ -1,7 +1,7 @@
 ---
 # Cloudflare Tunnel for *.lewelly.com (public-facing apps). Backend:
 # traefik public-gateway via in-cluster Service. CF dashboard maps each
-# public hostname (jellyfin.lewelly.com, ha.lewelly.com, auth.lewelly.com)
+# public hostname (jellyfin.lewelly.com, ha.lewelly.com, auth.lewelly.com, immich.lewelly.com)
 # to https://traefik.traefik.svc.cluster.local:443 with originServerName
 # matching the hostname so SNI selects the *.lewelly.com cert.
 apiVersion: apps/v1
