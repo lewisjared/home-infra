@@ -173,7 +173,7 @@ for helm_file in $helm_release_files; do
         echo -e "  ${YELLOW}Add it to helmfile.yaml:${NC}"
         echo -e "    - name: $repo_name"
         echo -e "      url: <repository-url>"
-        ((HELM_ERRORS++))
+        HELM_ERRORS=$((HELM_ERRORS + 1))
         rm -f "$values_file"
         continue
       fi
@@ -186,14 +186,20 @@ for helm_file in $helm_release_files; do
   output_file="${HELM_TEMPLATES_DIR}/${safe_name}.yaml"
   error_file="${HELM_ERRORS_DIR}/${safe_name}.err"
 
-  if helm template "$release_name" "$chart_reference" --version "$chart_version" -n "$release_namespace" -f "$values_file" > "$output_file" 2> "$error_file"; then
+  helm_flags=()
+  if [[ "$(yq 'select(.kind == "HelmRelease") | .spec.upgrade.disableSchemaValidation' "$helm_file")" == "true" ]]; then
+    warn "Skipping values schema validation, disabled in the HelmRelease"
+    helm_flags+=("--skip-schema-validation")
+  fi
+
+  if helm template "$release_name" "$chart_reference" --version "$chart_version" -n "$release_namespace" -f "$values_file" "${helm_flags[@]}" > "$output_file" 2> "$error_file"; then
     echo -e "  ${GREEN}✓${NC} Helm template validation passed"
     line_count=$(wc -l < "$output_file")
     echo -e "  Generated ${CYAN}$line_count${NC} lines of manifest"
     rm -f "$error_file"
   else
     echo -e "  ${RED}✗${NC} Helm template validation ${RED}FAILED${NC}"
-    ((HELM_ERRORS++))
+    HELM_ERRORS=$((HELM_ERRORS + 1))
   fi
 
   rm -f "$values_file"

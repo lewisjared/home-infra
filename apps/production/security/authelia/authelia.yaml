@@ -26,10 +26,13 @@ spec:
         namespace: authelia
       interval: 12h
   install:
+    # The chart schema uses external $refs, which helm 4.3.3 rejects (authelia/chartrepo#447).
+    disableSchemaValidation: true
     createNamespace: false
     remediation:
       retries: 3
   upgrade:
+    disableSchemaValidation: true
     remediation:
       retries: 3
       remediateLastFailure: true
