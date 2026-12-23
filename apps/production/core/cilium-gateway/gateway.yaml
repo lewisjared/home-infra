@@ -1,5 +1,0 @@
-# Gateway and Certificate moved to Traefik namespace
-# This file is kept for reference during migration rollback
-# Delete after successful Traefik deployment verification
-#
-# See: apps/production/core/traefik/

@@ -180,7 +180,7 @@ Monitor reconciliation with `flux get kustomizations -w`.
 
 | Component      | Purpose                      | Details                                                         |
 | -------------- | ---------------------------- | --------------------------------------------------------------- |
-| Cilium         | CNI + kube-proxy replacement | eBPF networking, Gateway API, L2 announcements, Hubble UI       |
+| Cilium         | CNI + kube-proxy replacement | eBPF networking, L2 announcements, Hubble UI                    |
 | Traefik        | Ingress / reverse proxy      | Routes external traffic, ForwardAuth with Authelia              |
 | cert-manager   | TLS certificates             | Let's Encrypt via ACME, wildcard certs for `*.home.lewelly.com` |
 | external-dns   | Automatic DNS records        | RFC 2136 dynamic updates to Technitium                          |
