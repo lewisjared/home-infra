@@ -30,8 +30,10 @@ spec:
     remediation:
       retries: 3
   upgrade:
+    crds: CreateReplace
     remediation:
       retries: 3
       remediateLastFailure: true
     cleanupOnFail: true
-  values: {}
+  values:
+    replicaCount: 1

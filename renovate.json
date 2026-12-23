@@ -16,11 +16,12 @@
   },
   "customManagers": [
     {
-      "description": "Keep Talos/Kubernetes versions in sync across the tuppr CRs and tf/variables.tf (bump both in one PR)",
+      "description": "Versions annotated with a renovate comment: Talos/Kubernetes across the tuppr CRs and tf/variables.tf (bump both in one PR), and the runner chart in the ResourceSet template",
       "customType": "regex",
       "managerFilePatterns": [
         "/^tf/variables\\.tf$/",
-        "/^apps/production/core/tuppr/.+\\.yaml$/"
+        "/^apps/production/core/tuppr/.+\\.yaml$/",
+        "/^apps/production/apps/github-runners/runners-repos/resourceset\\.yaml$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s+\\S+\\s*[:=]\\s*\"?(?<currentValue>v?[0-9][^\\s\"#]*)"
@@ -66,6 +67,11 @@
       "description": "Group Flux updates",
       "groupName": "Flux",
       "matchPackageNames": ["/flux/"]
+    },
+    {
+      "description": "The controller deletes runner sets from a different minor version, so bump them together",
+      "groupName": "Actions Runner Controller",
+      "matchPackageNames": ["ghcr.io/actions/actions-runner-controller-charts/**"]
     },
     {
       "description": "Automerge digest and patch PRs after 72 hours when release age is verifiable",

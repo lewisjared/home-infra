@@ -16,6 +16,9 @@ metadata:
   namespace: github-runners
 spec:
   interval: 30m
+  dependsOn:
+    - name: arc-controller
+      namespace: arc-system
   chart:
     spec:
       chart: gha-runner-scale-set
