@@ -24,6 +24,8 @@ spec:
         name: keda
         namespace: keda
       interval: 12h
+  driftDetection:
+    mode: enabled
   install:
     createNamespace: false
     remediation:
