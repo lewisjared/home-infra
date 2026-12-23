@@ -42,18 +42,6 @@
       "allowedVersions": "/^\\d{1,3}\\.\\d+(\\.\\d+)?$/"
     },
     {
-      "description": "Traefik 3.7+ needs Gateway API CRDs v1.5.1+, set by gateway_api_version in tf/modules/talos-cluster",
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["traefik", "docker.io/traefik"],
-      "allowedVersions": "<3.7"
-    },
-    {
-      "description": "Traefik chart 40+ defaults to Traefik 3.7, see the rule above",
-      "matchDatasources": ["helm"],
-      "matchPackageNames": ["traefik"],
-      "allowedVersions": "<40"
-    },
-    {
       "description": "Track release tags only: plain for Build, -desktop for Miso. Skips canary, rc and the old vYYYY.M.D tags",
       "matchPackageNames": ["docker.io/nousresearch/hermes-agent"],
       "allowedVersions": "/^v\\d{1,3}\\.\\d+\\.\\d+(-desktop)?$/"
@@ -82,6 +70,12 @@
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false
+    },
+    {
+      "description": "Storage, certificates and login need a manual merge. Must follow the automerge rule",
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["rook-ceph", "cert-manager", "authelia"],
+      "automerge": false
     },
     {
       "description": "Group monitoring stack updates",
