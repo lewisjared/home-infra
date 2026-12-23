@@ -13,6 +13,9 @@ spec:
     - name: public-gateway
       namespace: traefik
       sectionName: websecure
+    - name: public-gateway
+      namespace: traefik
+      sectionName: tunnel
   hostnames:
     - immich.lewelly.com
   rules:

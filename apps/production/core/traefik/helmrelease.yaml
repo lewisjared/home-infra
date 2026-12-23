@@ -103,6 +103,19 @@ spec:
 
     # Ports configuration
     ports:
+      # Trusting pod IPs is only safe off the load balancer: LAN clients arrive from the same range,
+      # and could spoof X-Forwarded-Host past Authelia.
+      tunnel:
+        port: 8444
+        expose:
+          default: false
+        protocol: TCP
+        forwardedHeaders:
+          trustedIPs:
+            - 10.244.0.0/16
+        transport:
+          respondingTimeouts:
+            readTimeout: 1h
       web:
         port: 8000
         exposedPort: 80

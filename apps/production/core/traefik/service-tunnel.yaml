@@ -1,0 +1,20 @@
+---
+# Must stay ClusterIP: the tunnel entrypoint trusts forwarded headers from its callers.
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik-tunnel
+  namespace: traefik
+  labels:
+    app.kubernetes.io/part-of: home-infra
+    exposure: public
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-traefik
+  ports:
+    - name: tunnel
+      port: 443
+      targetPort: tunnel
+      protocol: TCP
