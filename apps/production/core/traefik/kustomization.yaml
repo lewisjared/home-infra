@@ -6,3 +6,4 @@ resources:
   - certificate-lewelly.yaml
   - gateway-public.yaml
   - helmrelease.yaml
+  - service-tunnel.yaml

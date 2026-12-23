@@ -17,6 +17,9 @@ spec:
     - name: public-gateway
       namespace: traefik
       sectionName: websecure
+    - name: public-gateway
+      namespace: traefik
+      sectionName: tunnel
   hostnames:
     - jellyfin.lewelly.com
   rules:

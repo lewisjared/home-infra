@@ -3,8 +3,8 @@
 # Both Gateways share the same traefik pods + entrypoints; TLS cert is picked by SNI.
 # Internal/public separation is encoded in parentRefs.
 #
-# Cloudflared lewelly tunnel targets the traefik Service ClusterIP
-# (https://traefik.traefik.svc.cluster.local:443) with originServerName
+# Cloudflared lewelly tunnel targets the traefik-tunnel Service
+# (https://traefik-tunnel.traefik.svc.cluster.local:443) with originServerName
 # set to the public hostname so traefik picks the *.lewelly.com cert and matches a public-gateway HTTPRoute.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -25,6 +25,18 @@ spec:
           from: All
     - name: websecure
       port: 8443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            group: ""
+            name: lewelly-gateway-tls
+    - name: tunnel
+      port: 8444
       protocol: HTTPS
       allowedRoutes:
         namespaces:
