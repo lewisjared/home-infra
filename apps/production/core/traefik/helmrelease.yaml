@@ -18,7 +18,7 @@ spec:
   chart:
     spec:
       chart: traefik
-      version: "38.0.1"
+      version: "42.4.3"
       sourceRef:
         kind: HelmRepository
         name: traefik
@@ -97,8 +97,8 @@ spec:
     # Note: Using Cluster policy because L2 announcement is on control-plane nodes
     # but Traefik pod may run on worker nodes
     service:
-      type: LoadBalancer
       spec:
+        type: LoadBalancer
         externalTrafficPolicy: Cluster
 
     # Ports configuration
@@ -115,8 +115,9 @@ spec:
         expose:
           default: true
         protocol: TCP
-        tls:
-          enabled: true
+        http:
+          tls:
+            enabled: true
         # Long enough for multi-GB Immich video uploads over Tailscale, but finite for every other route.
         transport:
           respondingTimeouts:
@@ -132,11 +133,10 @@ spec:
         memory: 256Mi
 
     # Logging
-    logs:
-      general:
-        level: INFO
-      access:
-        enabled: true
+    log:
+      level: INFO
+    accessLog:
+      enabled: true
 
     # Enable dashboard with auth via separate IngressRoute
     ingressRoute:
@@ -146,4 +146,3 @@ spec:
     # Enable the API/dashboard
     api:
       dashboard: true
-      insecure: true # Accessible internally, auth via IngressRoute
