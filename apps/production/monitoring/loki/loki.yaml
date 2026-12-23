@@ -10,7 +10,7 @@ spec:
   chart:
     spec:
       chart: loki
-      version: ">=6.0.0 <7.0.0" # Pin to v6.x (latest stable)
+      version: "6.55.0"
       sourceRef:
         kind: HelmRepository
         name: grafana
