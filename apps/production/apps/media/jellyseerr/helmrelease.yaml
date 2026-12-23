@@ -51,7 +51,8 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    path: /api/v1/status
+                    # /api/v1/status calls the GitHub API on every request.
+                    path: /api/v1/status/appdata
                     port: *port
                   initialDelaySeconds: 0
                   periodSeconds: 10
