@@ -57,9 +57,9 @@ hubble:
 l2announcements:
   enabled: true
 
-# Enable Gateway API support
+# Traefik serves the Gateway API. Cilium 1.18 cannot start on the standard channel CRDs.
 gatewayAPI:
-  enabled: true
+  enabled: false
 
 # Operator configuration
 operator:

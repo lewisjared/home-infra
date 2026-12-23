@@ -55,7 +55,7 @@ hubble:
 
 - **kubeProxyReplacement**: Cilium replaces kube-proxy with eBPF
 - **L2 Announcements**: Enabled for LoadBalancer services
-- **Gateway API**: Enabled for ingress/gateway routing
+- **Gateway API**: Disabled, because Traefik handles ingress and gateway routing
 
 ## Upgrading Cilium
 
