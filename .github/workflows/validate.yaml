@@ -24,3 +24,6 @@ jobs:
 
       - name: Run validation
         run: bash scripts/validate.sh
+
+      - name: Test alerting rules
+        run: bash scripts/test-alerts.sh

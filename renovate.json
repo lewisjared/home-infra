@@ -16,12 +16,13 @@
   },
   "customManagers": [
     {
-      "description": "Versions annotated with a renovate comment: Talos/Kubernetes across the tuppr CRs and tf/variables.tf (bump both in one PR), and the runner chart in the ResourceSet template",
+      "description": "Versions annotated with a renovate comment: Talos/Kubernetes across the tuppr CRs and tf/variables.tf (bump both in one PR), the runner chart in the ResourceSet template, and the promtool image for the alert tests",
       "customType": "regex",
       "managerFilePatterns": [
         "/^tf/variables\\.tf$/",
         "/^apps/production/core/tuppr/.+\\.yaml$/",
-        "/^apps/production/apps/github-runners/runners-repos/resourceset\\.yaml$/"
+        "/^apps/production/apps/github-runners/runners-repos/resourceset\\.yaml$/",
+        "/^scripts/test-alerts\\.sh$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s+\\S+\\s*[:=]\\s*\"?(?<currentValue>v?[0-9][^\\s\"#]*)"

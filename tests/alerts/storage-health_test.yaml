@@ -1,0 +1,541 @@
+---
+# Run with scripts/test-alerts.sh. Every case lists all storage alerts that should fire.
+rule_files: [rules.yaml]
+evaluation_interval: 5m
+tests:
+  - name: healthy disks and pools stay quiet
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 2x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="A",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="nvme0",model_name="M",serial_number="N",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sda",instance="mole",attribute_id="5",attribute_value_type="raw"}'
+        values: 3x4500
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sda",instance="mole",attribute_id="197",attribute_value_type="raw"}'
+        values: 0x4500
+      - series: 'smartctl_device_critical_warning{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 0x4500
+      - series: 'smartctl_device_percentage_used{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 79x4500
+      - series: 'smartctl_device_media_errors{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 5x4500
+      - series: 'smartctl_device_power_on_seconds{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 0+60x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 4400m
+        exp_samples: []
+  - name: failed disk that still passes SMART
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="A",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sda",instance="mole",attribute_id="197",attribute_value_type="raw"}'
+        values: 3712x4500
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sda",instance="mole",attribute_id="198",attribute_value_type="raw"}'
+        values: 0x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="DiskFailing",device="sda",serial_number="A",instance="mole",severity="critical"}'
+            value: 1
+  - name: a few unreadable sectors only warn
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="A",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sda",instance="mole",attribute_id="197",attribute_value_type="raw"}'
+        values: 8x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="DiskUnreadableSectors",device="sda",serial_number="A",instance="mole",severity="warning"}'
+            value: 1
+  - name: NVMe critical warning counts even when the SMART status passes
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="nvme0",model_name="M",serial_number="N",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_critical_warning{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 4x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="DiskHealthCheckFailed",device="nvme0",serial_number="N",instance="mole",severity="critical"}'
+            value: 1
+  - name: SMART status failure
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="A",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 0x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="DiskHealthCheckFailed",device="sda",serial_number="A",instance="mole",severity="critical"}'
+            value: 1
+  - name: growing error counts
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 2x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="A",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="nvme0",model_name="M",serial_number="N",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sda",instance="mole",attribute_id="5",attribute_value_type="raw"}'
+        values: 0x1500 8x3000
+      - series: 'smartctl_device_media_errors{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 0x1500 4x3000
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 1400m
+        exp_samples: []
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 1600m
+        exp_samples:
+          - labels: '{alertname="DiskReallocatedSectorsGrowing",serial_number="A",instance="mole",severity="warning"}'
+            value: 1
+          - labels: '{alertname="DiskMediaErrors",serial_number="N",instance="mole",severity="warning"}'
+            value: 1
+  - name: swapped device names are not growth or loss
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 2x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="A",instance="mole"}'
+        values: 1x1500 stale
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sdb",model_name="M",serial_number="B",instance="mole"}'
+        values: 1x1500 stale
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="B",instance="mole"}'
+        values: _x1501 1x3000
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sdb",model_name="M",serial_number="A",instance="mole"}'
+        values: _x1501 1x3000
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sdb",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sda",instance="mole",attribute_id="5",attribute_value_type="raw"}'
+        values: 3x1500 0x3000
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sdb",instance="mole",attribute_id="5",attribute_value_type="raw"}'
+        values: 0x1500 3x3000
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 1600m
+        exp_samples: []
+  - name: worn NVMe and SATA SSDs
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 2x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="nvme0",model_name="M",serial_number="N",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="S",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_percentage_used{job="proxmox-smartctl-exporter",device="nvme0",instance="mole"}'
+        values: 91x4500
+      - series: 'smartctl_device_attribute{job="proxmox-smartctl-exporter",device="sda",instance="mole",attribute_id="231",attribute_name="SSD_Life_Left",attribute_value_type="value"}'
+        values: 15x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 120m
+        exp_samples:
+          - labels: '{alertname="SsdWearHigh",device="nvme0",serial_number="N",instance="mole",severity="warning"}'
+            value: 1
+          - labels: '{alertname="SsdWearHigh",device="sda",serial_number="S",instance="mole",severity="warning"}'
+            value: 1
+  - name: disk lost in its first hours keeps alerting for days
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 2x60 1x4440
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="A",instance="mole"}'
+        values: 1x60 stale
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sdb",model_name="M",serial_number="B",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 1x60 stale
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sdb",instance="mole"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 100m
+        exp_samples:
+          - labels: '{alertname="DiskMissing",serial_number="A",instance="mole",severity="critical"}'
+            value: 1
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 4400m
+        exp_samples:
+          - labels: '{alertname="DiskMissing",serial_number="A",instance="mole",severity="critical"}'
+            value: 1
+  - name: unreadable disk that is still listed
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 2x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sdb",model_name="M",serial_number="B",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sdb",instance="mole"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="SmartMetricsMissing",instance="mole",severity="warning"}'
+            value: 1
+  - name: exporter that is down or finds no disks
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="taco"}'
+        values: 0x4500
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 0x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="SmartMetricsMissing",instance="mole",severity="warning"}'
+            value: 1
+          - labels: '{alertname="SmartMetricsMissing",instance="taco",severity="warning"}'
+            value: 1
+  - name: disk that stopped answering
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",device="sda",model_name="M",serial_number="A",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_power_on_seconds{job="proxmox-smartctl-exporter",device="sda",instance="mole"}'
+        values: 3600x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 2800m
+        exp_samples: []
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 3000m
+        exp_samples:
+          - labels: '{alertname="DiskReadingsStale",device="sda",serial_number="A",instance="mole",severity="warning"}'
+            value: 1
+  - name: degraded pool
+    interval: 1m
+    input_series:
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 0x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="degraded"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="ZfsPoolUnhealthy",zpool="tank",instance="mole-truenas",severity="critical"}'
+            value: 1
+  - name: missing pool is not hidden by another exporter
+    interval: 1m
+    input_series:
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="proxmox-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="ZfsPoolMissing",instance="mole-truenas",zpool="tank",severity="critical"}'
+            value: 1
+  - name: TrueNAS exporter down
+    interval: 1m
+    input_series:
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 0x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="ZfsMetricsMissing",severity="warning"}'
+            value: 1
+  - name: restart with a listed but unreadable disk is not a lost disk
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 2x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",instance="mole",device="sda",model_name="M",serial_number="A"}'
+        values: 1x60 stale
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",instance="mole",device="sda"}'
+        values: 1x60 stale
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",instance="mole",device="sdb",model_name="M",serial_number="B"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",instance="mole",device="sdb"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 120m
+        exp_samples:
+          - labels: '{alertname="SmartMetricsMissing",instance="mole",severity="warning"}'
+            value: 1
+  - name: only disk of a host disappears
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x60 0x4440
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",instance="mole",device="sda",model_name="M",serial_number="A"}'
+        values: 1x60 stale
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",instance="mole",device="sda"}'
+        values: 1x60 stale
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 120m
+        exp_samples:
+          - labels: '{alertname="DiskMissing",instance="mole",serial_number="A",severity="critical"}'
+            value: 1
+          - labels: '{alertname="SmartMetricsMissing",instance="mole",severity="warning"}'
+            value: 1
+  - name: another scrape job cannot hide missing SMART readings
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="other",instance="mole",device="sda"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="other",instance="mole"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="SmartMetricsMissing",instance="mole",severity="warning"}'
+            value: 1
+  - name: failing ZFS collector is not a missing pool
+    interval: 1m
+    input_series:
+      - series: 'up{job="truenas-node-exporter",instance="mole-truenas"}'
+        values: 1x4500
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 0x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="ZfsMetricsMissing",severity="warning"}'
+            value: 1
+  - name: TrueNAS scrape target removed
+    interval: 1m
+    input_series:
+      - series: 'up{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_devices{job="proxmox-smartctl-exporter",instance="mole"}'
+        values: 1x4500
+      - series: 'smartctl_device{job="proxmox-smartctl-exporter",instance="mole",device="sda",model_name="M",serial_number="A"}'
+        values: 1x4500
+      - series: 'smartctl_device_smart_status{job="proxmox-smartctl-exporter",instance="mole",device="sda"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="ZfsMetricsMissing",severity="warning"}'
+            value: 1
+  - name: another TrueNAS instance cannot hide a missing pool
+    interval: 1m
+    input_series:
+      - series: 'node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast",state="online"}'
+        values: 1x4500
+      - series: 'node_zfs_zpool_state{job="truenas-node-exporter",instance="other",zpool="tank",state="online"}'
+        values: 1x4500
+    promql_expr_test:
+      - expr: count by (alertname, instance, device, serial_number, zpool, severity) (ALERTS{alertstate="firing",alertname=~"Disk.+|Ssd.+|Smart.+|Zfs.+"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{alertname="ZfsPoolMissing",instance="mole-truenas",zpool="tank",severity="critical"}'
+            value: 1

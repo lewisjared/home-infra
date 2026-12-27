@@ -16,13 +16,17 @@ else
     "{\"custom_app\": true, \"app_name\": \"$APP\", \"custom_compose_config_string\": $compose}" >/dev/null
 fi
 
+pools=""
 for _ in $(seq 15); do
-  if metrics=$(curl -fsS http://127.0.0.1:9100/metrics 2>/dev/null); then
-    grep '^node_zfs_zpool_state.* 1$' <<<"$metrics" && exit 0
-    echo "node-exporter is up but reports no ZFS pools" >&2
-    exit 1
+  metrics=$(curl -fsS -m 5 http://10.10.20.20:9100/metrics 2>/dev/null) || metrics=""
+  pools=$(grep '^node_zfs_zpool_state.* 1$' <<<"$metrics" || true)
+  if grep -q '^node_scrape_collector_success{collector="zfs"} 1$' <<<"$metrics" &&
+    grep -q 'zpool="tank"' <<<"$pools" && grep -q 'zpool="fast"' <<<"$pools"; then
+    echo "$pools"
+    exit 0
   fi
   sleep 2
 done
-echo "node-exporter did not start, check: docker logs $APP" >&2
+echo "node-exporter does not report both tank and fast, check: docker logs $APP" >&2
+echo "pools reported: ${pools:-none}" >&2
 exit 1
