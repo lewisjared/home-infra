@@ -57,6 +57,13 @@ spec:
         securityContext:
           fsGroup: 1000
           fsGroupChangePolicy: OnRootMismatch
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                actions.github.com/scale-set-name: arc-climate-ref
         initContainers:
           - name: setup-cache-dirs
             image: busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
@@ -146,7 +153,7 @@ spec:
             resources:
               requests:
                 cpu: "2"
-                memory: 4Gi
+                memory: 8Gi
               limits:
                 cpu: "8"
                 memory: 40Gi
@@ -193,6 +200,9 @@ spec:
                 value: "8"
               - name: VECLIB_MAXIMUM_THREADS
                 value: "8"
+              # Huge page requests stall for up to half the runtime on a node with fragmented memory.
+              - name: NUMPY_MADVISE_HUGEPAGE
+                value: "0"
               # Set a reasonable width for the rich tracebacks
               - name: "COLUMNS"
                 value: "200"
