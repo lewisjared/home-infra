@@ -135,7 +135,7 @@ spec:
       rules:
         - alert: FluxReconciliationFailure
           # yamllint disable-line rule:line-length
-          expr: gotk_reconcile_condition{status="False",type="Ready"} == 1
+          expr: flux_resource_info{ready="False",suspended="False"} == 1
           for: 30m
           labels:
             severity: warning
@@ -145,8 +145,62 @@ spec:
               reconciliation failing
             description: >-
               {{ $labels.kind }}
-              {{ $labels.namespace }}/{{ $labels.name }}
-              has been failing for 30 minutes.
+              {{ $labels.exported_namespace }}/{{ $labels.name }}
+              has been failing for 30 minutes ({{ $labels.reason }}).
+
+        - alert: ExternalSecretNotReady
+          expr: externalsecret_status_condition{condition="Ready",status="False"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Secret {{ $labels.namespace }}/{{ $labels.name }} is not syncing"
+            description: >-
+              External Secrets has failed to refresh it for 30 minutes.
+              The app keeps running on the last synced value.
+
+    - name: network-alerts
+      rules:
+        - alert: ProbeFailed
+          expr: probe_success{job="blackbox"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.instance }} is not responding"
+            description: >-
+              The blackbox probe of {{ $labels.instance }} has failed for 5 minutes.
+
+        - alert: CloudflareTunnelDown
+          expr: sum(cloudflared_tunnel_ha_connections) == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "The Cloudflare tunnel has no connections"
+            description: >-
+              Public hostnames under lewelly.com are unreachable from outside the house.
+
+    - name: ceph-alerts
+      rules:
+        # The AUTH_INSECURE checks keep overall health at HEALTH_ERR, so alert on the individual checks.
+        - alert: CephHealthCritical
+          expr: ceph_health_detail{severity="HEALTH_ERR",name!~"AUTH_INSECURE_.*"} == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Ceph reports {{ $labels.name }}"
+            description: "Run ceph health detail on a Proxmox host."
+
+        - alert: CephHealthWarning
+          expr: ceph_health_detail{severity="HEALTH_WARN",name!~"AUTH_INSECURE_.*"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Ceph reports {{ $labels.name }}"
+            description: "Run ceph health detail on a Proxmox host."
 
     - name: proxmox-alerts
       rules:

@@ -32,6 +32,8 @@ spec:
     controllers:
       main:
         strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
         containers:
           main:
             image:
@@ -97,6 +99,13 @@ spec:
         size: 10Gi
         globalMounts:
           - path: /config
+      # configuration.yaml on the volume includes this directory with "packages: !include_dir_named packages".
+      packages:
+        type: configMap
+        name: home-assistant-packages
+        globalMounts:
+          - path: /config/packages
+            readOnly: true
       tmp:
         type: emptyDir
         globalMounts:

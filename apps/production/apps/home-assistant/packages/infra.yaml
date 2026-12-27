@@ -1,0 +1,345 @@
+---
+# Sensors behind the Infra dashboard in Home Assistant.
+# "or 0 * count(...)" reports zero only while the metric exists, so a broken scrape shows as unavailable.
+sensor:
+  - platform: prometheus_sensor
+    url: http://prometheus-prometheus.monitoring.svc.cluster.local:9090
+    scan_interval: 60
+    queries:
+      - name: Taco CPU
+        unique_id: infra_taco_cpu
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - avg(rate(node_cpu_seconds_total{job="proxmox-node-exporter",instance="taco",mode="idle"}[5m]))), 0.1)
+      - name: Taco memory
+        unique_id: infra_taco_memory
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - sum(node_memory_MemAvailable_bytes{job="proxmox-node-exporter",instance="taco"})
+          / sum(node_memory_MemTotal_bytes{job="proxmox-node-exporter",instance="taco"})), 0.1)
+      - name: Taco temperature
+        unique_id: infra_taco_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        expr: >-
+          max(node_hwmon_temp_celsius{job="proxmox-node-exporter",instance="taco"}
+          * on (chip) group_left () node_hwmon_chip_names{job="proxmox-node-exporter",instance="taco",chip_name=~"k10temp|coretemp"})
+      - name: Churro CPU
+        unique_id: infra_churro_cpu
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - avg(rate(node_cpu_seconds_total{job="proxmox-node-exporter",instance="churro",mode="idle"}[5m]))), 0.1)
+      - name: Churro memory
+        unique_id: infra_churro_memory
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - sum(node_memory_MemAvailable_bytes{job="proxmox-node-exporter",instance="churro"})
+          / sum(node_memory_MemTotal_bytes{job="proxmox-node-exporter",instance="churro"})), 0.1)
+      - name: Churro temperature
+        unique_id: infra_churro_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        expr: >-
+          max(node_hwmon_temp_celsius{job="proxmox-node-exporter",instance="churro"}
+          * on (chip) group_left () node_hwmon_chip_names{job="proxmox-node-exporter",instance="churro",chip_name=~"k10temp|coretemp"})
+      - name: Tamale CPU
+        unique_id: infra_tamale_cpu
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - avg(rate(node_cpu_seconds_total{job="proxmox-node-exporter",instance="tamale",mode="idle"}[5m]))), 0.1)
+      - name: Tamale memory
+        unique_id: infra_tamale_memory
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - sum(node_memory_MemAvailable_bytes{job="proxmox-node-exporter",instance="tamale"})
+          / sum(node_memory_MemTotal_bytes{job="proxmox-node-exporter",instance="tamale"})), 0.1)
+      - name: Tamale temperature
+        unique_id: infra_tamale_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        expr: >-
+          max(node_hwmon_temp_celsius{job="proxmox-node-exporter",instance="tamale"}
+          * on (chip) group_left () node_hwmon_chip_names{job="proxmox-node-exporter",instance="tamale",chip_name=~"k10temp|coretemp"})
+      - name: Nacho CPU
+        unique_id: infra_nacho_cpu
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - avg(rate(node_cpu_seconds_total{job="proxmox-node-exporter",instance="nacho",mode="idle"}[5m]))), 0.1)
+      - name: Nacho memory
+        unique_id: infra_nacho_memory
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - sum(node_memory_MemAvailable_bytes{job="proxmox-node-exporter",instance="nacho"})
+          / sum(node_memory_MemTotal_bytes{job="proxmox-node-exporter",instance="nacho"})), 0.1)
+      - name: Nacho temperature
+        unique_id: infra_nacho_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        expr: >-
+          max(node_hwmon_temp_celsius{job="proxmox-node-exporter",instance="nacho"}
+          * on (chip) group_left () node_hwmon_chip_names{job="proxmox-node-exporter",instance="nacho",chip_name=~"k10temp|coretemp"})
+      - name: Mole CPU
+        unique_id: infra_mole_cpu
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - avg(rate(node_cpu_seconds_total{job="proxmox-node-exporter",instance="mole",mode="idle"}[5m]))), 0.1)
+      - name: Mole memory
+        unique_id: infra_mole_memory
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - sum(node_memory_MemAvailable_bytes{job="proxmox-node-exporter",instance="mole"})
+          / sum(node_memory_MemTotal_bytes{job="proxmox-node-exporter",instance="mole"})), 0.1)
+      - name: Mole temperature
+        unique_id: infra_mole_temperature
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        expr: >-
+          max(node_hwmon_temp_celsius{job="proxmox-node-exporter",instance="mole"}
+          * on (chip) group_left () node_hwmon_chip_names{job="proxmox-node-exporter",instance="mole",chip_name=~"k10temp|coretemp"})
+      - name: Firing alerts
+        unique_id: infra_firing_alerts
+        state_class: measurement
+        expr: >-
+          count(ALERTS{alertstate="firing",severity=~"warning|critical"}) or 0 * count(ALERTS)
+      - name: Scrape targets down
+        unique_id: infra_scrape_targets_down
+        state_class: measurement
+        expr: >-
+          count(up == 0) or 0 * count(up)
+      - name: Kubernetes nodes ready
+        unique_id: infra_kubernetes_nodes_ready
+        state_class: measurement
+        expr: >-
+          sum(kube_node_status_condition{job="kube-state-metrics",condition="Ready",status="true"})
+      - name: Crashlooping pods
+        unique_id: infra_crashlooping_pods
+        state_class: measurement
+        expr: >-
+          count(max_over_time(kube_pod_container_status_waiting_reason{job="kube-state-metrics",reason="CrashLoopBackOff"}[5m]) > 0)
+          or 0 * count(kube_pod_info{job="kube-state-metrics"})
+      - name: Pending or failed pods
+        unique_id: infra_pending_or_failed_pods
+        state_class: measurement
+        expr: >-
+          count(kube_pod_status_phase{job="kube-state-metrics",phase=~"Pending|Failed|Unknown"} == 1)
+          or 0 * count(kube_pod_info{job="kube-state-metrics"})
+      - name: Degraded deployments
+        unique_id: infra_degraded_deployments
+        state_class: measurement
+        expr: >-
+          count(kube_deployment_spec_replicas{job="kube-state-metrics"}
+          > kube_deployment_status_replicas_available{job="kube-state-metrics"})
+          or 0 * count(kube_deployment_spec_replicas{job="kube-state-metrics"})
+      - name: Cluster CPU
+        unique_id: infra_cluster_cpu
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - avg(rate(node_cpu_seconds_total{job="node-exporter",mode="idle"}[5m]))), 0.1)
+      - name: Cluster memory
+        unique_id: infra_cluster_memory
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * (1 - sum(node_memory_MemAvailable_bytes{job="node-exporter"})
+          / sum(node_memory_MemTotal_bytes{job="node-exporter"})), 0.1)
+      - name: Fullest PVC
+        unique_id: infra_fullest_pvc
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * max(kubelet_volume_stats_used_bytes{job="kubelet"}
+          / kubelet_volume_stats_capacity_bytes{job="kubelet"}), 0.1)
+      - name: Postgres clusters up
+        unique_id: infra_postgres_clusters_up
+        state_class: measurement
+        expr: >-
+          sum(cnpg_collector_up)
+      - name: Volsync out of sync
+        unique_id: infra_volsync_out_of_sync
+        state_class: measurement
+        expr: >-
+          sum(volsync_volume_out_of_sync)
+      - name: Offsite backup age
+        unique_id: infra_offsite_backup_age
+        unit_of_measurement: "h"
+        device_class: duration
+        state_class: measurement
+        expr: >-
+          round((time() - min(offsite_backup_last_success_timestamp_seconds)) / 3600, 0.1)
+      - name: Flux failing
+        unique_id: infra_flux_failing
+        state_class: measurement
+        expr: >-
+          count(flux_resource_info{ready="False",suspended="False"}) or 0 * count(flux_resource_info)
+      - name: External secrets failing
+        unique_id: infra_external_secrets_failing
+        state_class: measurement
+        expr: >-
+          count(externalsecret_status_condition{condition="Ready",status="False"} == 1)
+          or 0 * count(externalsecret_status_condition)
+      - name: Certificate days left
+        unique_id: infra_certificate_days_left
+        unit_of_measurement: "d"
+        device_class: duration
+        state_class: measurement
+        expr: >-
+          floor(min(certmanager_certificate_expiration_timestamp_seconds - time()) / 86400)
+      - name: Cloudflare tunnel connections
+        unique_id: infra_cloudflare_tunnel_connections
+        state_class: measurement
+        expr: >-
+          sum(cloudflared_tunnel_ha_connections)
+      - name: Traefik error rate
+        unique_id: infra_traefik_error_rate
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * sum(rate(traefik_service_requests_total{code=~"5.."}[5m]))
+          / (sum(rate(traefik_service_requests_total[5m])) > 0), 0.1)
+          or 0 * sum(rate(traefik_service_requests_total[5m]))
+      - name: Ceph health code
+        unique_id: infra_ceph_health_code
+        expr: >-
+          max(ceph_health_status)
+      - name: Ceph OSDs up
+        unique_id: infra_ceph_osds_up
+        state_class: measurement
+        expr: >-
+          sum(ceph_osd_up)
+      - name: Ceph used
+        unique_id: infra_ceph_used
+        unit_of_measurement: "%"
+        state_class: measurement
+        expr: >-
+          round(100 * max(ceph_cluster_total_used_raw_bytes) / max(ceph_cluster_total_bytes), 0.1)
+
+binary_sensor:
+  - platform: prometheus_sensor
+    url: http://prometheus-prometheus.monitoring.svc.cluster.local:9090
+    scan_interval: 60
+    queries:
+      - name: Taco up
+        unique_id: infra_taco_up
+        device_class: connectivity
+        expr: >-
+          up{job="proxmox-node-exporter",instance="taco"}
+      - name: Churro up
+        unique_id: infra_churro_up
+        device_class: connectivity
+        expr: >-
+          up{job="proxmox-node-exporter",instance="churro"}
+      - name: Tamale up
+        unique_id: infra_tamale_up
+        device_class: connectivity
+        expr: >-
+          up{job="proxmox-node-exporter",instance="tamale"}
+      - name: Nacho up
+        unique_id: infra_nacho_up
+        device_class: connectivity
+        expr: >-
+          up{job="proxmox-node-exporter",instance="nacho"}
+      - name: Mole up
+        unique_id: infra_mole_up
+        device_class: connectivity
+        expr: >-
+          up{job="proxmox-node-exporter",instance="mole"}
+      - name: Ollama up
+        unique_id: infra_ollama_up
+        device_class: connectivity
+        expr: >-
+          max(ollama_up)
+      - name: DNS 1 up
+        unique_id: infra_dns_1_up
+        device_class: connectivity
+        expr: >-
+          probe_success{job="blackbox",instance="technitium-1"}
+      - name: DNS 2 up
+        unique_id: infra_dns_2_up
+        device_class: connectivity
+        expr: >-
+          probe_success{job="blackbox",instance="technitium-2"}
+      - name: Router up
+        unique_id: infra_router_up
+        device_class: connectivity
+        expr: >-
+          probe_success{job="blackbox",instance="router"}
+      - name: TrueNAS up
+        unique_id: infra_truenas_up
+        device_class: connectivity
+        expr: >-
+          probe_success{job="blackbox",instance="truenas"}
+
+rest:
+  - resource: http://prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+    params:
+      query: >-
+        count by (alertname, namespace, severity) (ALERTS{alertstate="firing",severity=~"warning|critical"})
+    scan_interval: 60
+    sensor:
+      - name: Firing alert list
+        unique_id: infra_firing_alert_list
+        value_template: "{{ value_json.data.result | count }}"
+        json_attributes_path: "$.data"
+        json_attributes:
+          - result
+  - resource: http://prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+    params:
+      query: >-
+        round(100 * max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{job="kubelet"}
+        / kubelet_volume_stats_capacity_bytes{job="kubelet"})) > 80
+    scan_interval: 60
+    sensor:
+      - name: Filling volumes
+        unique_id: infra_filling_volumes
+        value_template: "{{ value_json.data.result | count }}"
+        json_attributes_path: "$.data"
+        json_attributes:
+          - result
+  - resource: http://prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/query
+    params:
+      query: >-
+        min by (namespace, workload) (label_replace(kube_deployment_status_replicas_available{job="kube-state-metrics"}
+        / (kube_deployment_spec_replicas{job="kube-state-metrics"} > 0), "workload", "$1", "deployment", "(.*)")
+        or label_replace(kube_statefulset_status_replicas_ready{job="kube-state-metrics"}
+        / (kube_statefulset_replicas{job="kube-state-metrics"} > 0), "workload", "$1", "statefulset", "(.*)")
+        or label_replace(kube_daemonset_status_number_ready{job="kube-state-metrics"}
+        / (kube_daemonset_status_desired_number_scheduled{job="kube-state-metrics"} > 0), "workload", "$1", "daemonset", "(.*)"))
+    scan_interval: 60
+    sensor:
+      - name: Workloads
+        unique_id: infra_workloads
+        value_template: "{{ value_json.data.result | count }}"
+        json_attributes_path: "$.data"
+        json_attributes:
+          - result
+
+template:
+  - sensor:
+      - name: Ceph health
+        unique_id: infra_ceph_health
+        availability: "{{ has_value('sensor.ceph_health_code') }}"
+        state: "{{ ['OK', 'Warning', 'Error'][states('sensor.ceph_health_code') | int] }}"
+
+# The lists carry a new timestamp every minute, which would bloat the database.
+recorder:
+  exclude:
+    entities:
+      - sensor.firing_alert_list
+      - sensor.filling_volumes
+      - sensor.workloads

@@ -9,3 +9,9 @@ resources:
   - httproute-ha.yaml
   - httproute-ha-public.yaml
   - volsync-secret.yaml
+configMapGenerator:
+  - name: home-assistant-packages
+    files:
+      - packages/infra.yaml
+generatorOptions:
+  disableNameSuffixHash: true

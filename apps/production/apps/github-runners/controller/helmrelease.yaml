@@ -37,3 +37,7 @@ spec:
     cleanupOnFail: true
   values:
     replicaCount: 1
+    metrics:
+      controllerManagerAddr: ":8080"
+      listenerAddr: ":8080"
+      listenerEndpoint: /metrics

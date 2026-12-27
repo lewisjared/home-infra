@@ -56,6 +56,10 @@ spec:
         - protocol: TCP
           port: 9100 # node-exporter
         - protocol: TCP
+          port: 9115 # Blackbox exporter
+        - protocol: TCP
           port: 9150 # Memcached exporter (Loki caches)
         - protocol: TCP
           port: 10250 # Kubelet
+        - protocol: TCP
+          port: 12345 # Alloy
