@@ -8,6 +8,7 @@ resources:
   - runner-env/
   - network-policies/
   - runners-ref/
+  - runners-ref-large/
   - runners-vela/
   - runners-repos/
   - ghcr-token-refresher/
