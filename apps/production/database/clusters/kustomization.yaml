@@ -12,6 +12,8 @@ resources:
   - postgres.yaml
   - date-jar-database.yaml
   - hindsight-database.yaml
+  - inventree-postgres-password-secret.sops.yaml
+  - inventree-database.yaml
   - date-jar-scheduled-backup.yaml
   - immich-db-credentials.sops.yaml
   - immich-postgres.yaml

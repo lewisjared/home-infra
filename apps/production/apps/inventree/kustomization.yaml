@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: inventree
+resources:
+  - namespace.yaml
+  - db-secret.sops.yaml
+  - admin-secret.sops.yaml
+  - volsync-secret.yaml
+  - app.yaml
+  - route.yaml
+configMapGenerator:
+  - name: inventree-proxy
+    files:
+      - Caddyfile

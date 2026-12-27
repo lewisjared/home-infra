@@ -186,6 +186,7 @@ spec:
               - headlamp.home.lewelly.com
               - hermes.home.lewelly.com
               - hubble.home.lewelly.com
+              - inventree.home.lewelly.com
               - prometheus.home.lewelly.com
               - prowlarr.home.lewelly.com
               - pve.home.lewelly.com

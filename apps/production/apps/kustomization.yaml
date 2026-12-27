@@ -36,6 +36,7 @@ resources:
   - unifi/ks.yaml
   # ESPHome
   - esphome/ks.yaml
+  - inventree/ks.yaml
   # Local voice (Wyoming STT and TTS for Assist)
   - voice/ks.yaml
   # Hermes Agent

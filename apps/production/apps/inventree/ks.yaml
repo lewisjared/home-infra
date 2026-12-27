@@ -1,0 +1,32 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: inventree
+  namespace: flux-system
+spec:
+  interval: 30m
+  path: ./apps/production/apps/inventree
+  prune: true
+  wait: true
+  timeout: 15m0s
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-gpg
+  dependsOn:
+    - name: core
+    - name: database-clusters
+    - name: security
+  components:
+    - ../../../../components/alerts
+    - ../../../../components/volsync
+  postBuild:
+    substitute:
+      APP: inventree
+      # The image writes private keys as root.
+      VOLSYNC_PUID: "0"
+      VOLSYNC_PGID: "0"
