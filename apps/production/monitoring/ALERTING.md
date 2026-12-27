@@ -308,6 +308,9 @@ Current alerts defined in `alerting-rules.yaml`:
 | PVCCriticallyFull          | critical | PVC < 5% free for 2m             |
 | CertificateExpiringSoon    | warning  | Cert expires in < 7 days         |
 | CertificateExpiryCritical  | critical | Cert expires in < 24 hours       |
-| FluxReconciliationFailure  | warning  | Flux resource failing for 15m    |
-| CephHealthWarning          | warning  | Ceph HEALTH_WARN for 5m          |
-| CephHealthCritical         | critical | Ceph HEALTH_ERR for 2m           |
+| FluxReconciliationFailure  | warning  | Flux resource failing for 30m    |
+| ExternalSecretNotReady     | warning  | Secret not syncing for 30m       |
+| ProbeFailed                | critical | DNS, router or TrueNAS down 5m   |
+| CloudflareTunnelDown       | critical | No tunnel connections for 5m     |
+| CephHealthWarning          | warning  | Ceph warning check for 30m       |
+| CephHealthCritical         | critical | Ceph error check for 5m          |

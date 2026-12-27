@@ -1,0 +1,54 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: blackbox-exporter
+  namespace: monitoring
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: prometheus-blackbox-exporter
+      version: "13.0.0"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: monitoring
+      interval: 12h
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+    cleanupOnFail: true
+  values:
+    fullnameOverride: blackbox-exporter
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    config:
+      modules:
+        dns:
+          prober: dns
+          timeout: 5s
+          dns:
+            query_name: auth.home.lewelly.com
+            query_type: A
+            validate_answer_rrs:
+              fail_if_none_matches_regexp:
+                - ".+"
+        # The router and TrueNAS are reached by IP, so their certificates cannot match.
+        web_ui:
+          prober: http
+          timeout: 5s
+          http:
+            preferred_ip_protocol: ip4
+            follow_redirects: false
+            valid_status_codes: [200, 302]
+            tls_config:
+              insecure_skip_verify: true

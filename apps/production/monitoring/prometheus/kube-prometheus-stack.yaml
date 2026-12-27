@@ -132,6 +132,31 @@ spec:
                 labels:
                   instance: mole-truenas
                   cluster: home-infra
+          - job_name: ceph
+            scrape_interval: 30s
+            honor_labels: true
+            static_configs:
+              # Only the active manager returns data. The standbys return an empty page.
+              - targets:
+                  - 10.10.20.11:9283 # mole
+                  - 10.10.20.13:9283 # nacho
+                  - 10.10.20.14:9283 # tamale
+          - job_name: blackbox
+            metrics_path: /probe
+            static_configs:
+              - targets: [10.10.20.71]
+                labels: { instance: technitium-1, __param_module: dns }
+              - targets: [10.10.20.72]
+                labels: { instance: technitium-2, __param_module: dns }
+              - targets: ["https://10.10.20.1"]
+                labels: { instance: router, __param_module: web_ui }
+              - targets: ["https://10.10.20.20"]
+                labels: { instance: truenas, __param_module: web_ui }
+            relabel_configs:
+              - source_labels: [__address__]
+                target_label: __param_target
+              - target_label: __address__
+                replacement: blackbox-exporter.monitoring.svc.cluster.local:9115
     defaultRules:
       create: true
       rules:
