@@ -1,0 +1,38 @@
+---
+# The standard REF runner, resized for the climate-ref-aft integration job.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../runners-ref
+patches:
+  - target:
+      kind: HelmRelease
+      name: arc-climate-ref
+    options:
+      allowNameChange: true
+    patch: |
+      - op: replace
+        path: /metadata/name
+        value: arc-climate-ref-large
+      - op: replace
+        path: /spec/values/maxRunners
+        value: 1
+      # The job peaks at 37 GiB. Requesting the full limit keeps it off nodes without that much spare.
+      - op: replace
+        path: /spec/values/template/spec/containers/0/resources/requests/memory
+        value: 40Gi
+  # Already created by ../runners-ref.
+  - patch: |
+      $patch: delete
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: HelmRepository
+      metadata:
+        name: actions-runner-controller
+        namespace: github-runners
+  - patch: |
+      $patch: delete
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: github-app-ref-runtime
+        namespace: github-runners
