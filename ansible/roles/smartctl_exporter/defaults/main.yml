@@ -1,0 +1,10 @@
+---
+smartctl_exporter_version: "0.15.0"
+# From sha256sums.txt on the release page. Update together with the version.
+smartctl_exporter_sha256: "32ff269f2ca5708e2aa8209c715192efcc32f87bd575cae50a76d391a484976e"
+smartctl_exporter_arch: "amd64"
+
+# Prometheus scrapes over the server VLAN.
+smartctl_exporter_listen_address: "{{ server_ip }}:9633"
+
+smartctl_exporter_interval: "5m"

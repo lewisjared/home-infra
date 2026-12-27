@@ -7,6 +7,7 @@ reconciled from this repository by Flux CD.
 
 ```bash
 make validate   # yq, kubeconform and kustomize build (scripts/validate.sh). Run before committing.
+make test-alerts  # promtool unit tests for the alerting rules (tests/alerts, needs Docker)
 make watch      # watch Flux Kustomization sync status
 make ctx-prod   # switch kubectl to the home-prod context
 kustomize build apps/production/<category>   # debug a single overlay

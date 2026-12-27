@@ -122,6 +122,25 @@ spec:
                 regex: '10\.10\.20\.14:.*'
                 target_label: instance
                 replacement: tamale
+          - job_name: proxmox-smartctl-exporter
+            scrape_interval: 60s
+            scrape_timeout: 30s
+            static_configs:
+              - targets: ["10.10.20.10:9633"]
+                labels: { instance: churro, cluster: home-infra }
+              - targets: ["10.10.20.11:9633"]
+                labels: { instance: mole, cluster: home-infra }
+              - targets: ["10.10.20.12:9633"]
+                labels: { instance: taco, cluster: home-infra }
+              - targets: ["10.10.20.13:9633"]
+                labels: { instance: nacho, cluster: home-infra }
+              - targets: ["10.10.20.14:9633"]
+                labels: { instance: tamale, cluster: home-infra }
+          - job_name: truenas-node-exporter
+            scrape_interval: 60s
+            static_configs:
+              - targets: ["10.10.20.20:9100"]
+                labels: { instance: mole-truenas, cluster: home-infra }
           - job_name: offsite-backup
             scrape_interval: 60s
             # busybox httpd serves the metrics file without a Prometheus content type.

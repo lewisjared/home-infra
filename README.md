@@ -247,10 +247,13 @@ See [docs/OIDC_QUICK_REFERENCE.md](docs/OIDC_QUICK_REFERENCE.md) for integrating
 
 The `ansible/` directory contains playbooks and roles for managing infrastructure outside of Kubernetes,
 primarily the Technitium DNS LXC containers (installation, TLS certificate sync from the cluster).
+It also installs the metrics exporters on the Proxmox hosts.
 
 ```bash
 cd ansible
 ansible-playbook playbooks/technitium.yml
+ansible-playbook playbooks/node_exporter.yml
+ansible-playbook playbooks/smartctl_exporter.yml   # disk health and SSD wear
 ```
 
 ## Repository Structure

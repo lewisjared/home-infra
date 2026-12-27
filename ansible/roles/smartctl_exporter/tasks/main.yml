@@ -1,0 +1,50 @@
+---
+- name: Install smartmontools
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create a directory for exporter releases
+  ansible.builtin.file:
+    path: /opt/smartctl_exporter
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download smartctl_exporter
+  ansible.builtin.get_url:
+    url: "https://github.com/prometheus-community/smartctl_exporter/releases/download/\
+      v{{ smartctl_exporter_version }}/smartctl_exporter-{{ smartctl_exporter_version }}.linux-{{ smartctl_exporter_arch }}.tar.gz"
+    dest: "/opt/smartctl_exporter/smartctl_exporter-{{ smartctl_exporter_version }}.tar.gz"
+    checksum: "sha256:{{ smartctl_exporter_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Extract smartctl_exporter
+  ansible.builtin.unarchive:
+    src: "/opt/smartctl_exporter/smartctl_exporter-{{ smartctl_exporter_version }}.tar.gz"
+    dest: /opt/smartctl_exporter
+    remote_src: true
+    owner: root
+    group: root
+    creates: "/opt/smartctl_exporter/smartctl_exporter-{{ smartctl_exporter_version }}.linux-{{ smartctl_exporter_arch }}/smartctl_exporter"
+
+- name: Deploy smartctl_exporter systemd unit
+  ansible.builtin.template:
+    src: smartctl_exporter.service.j2
+    dest: /etc/systemd/system/smartctl_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart smartctl_exporter
+
+- name: Enable and start smartctl_exporter
+  ansible.builtin.systemd:
+    name: smartctl_exporter
+    state: started
+    enabled: true
+    daemon_reload: true

@@ -289,6 +289,168 @@ spec:
               {{ $labels.instance }} is
               {{ $value | humanize }}% full.
 
+    - name: storage-health-alerts
+      rules:
+        - alert: DiskUnreadableSectors
+          # yamllint disable-line rule:line-length
+          expr: (max by (instance, device) (smartctl_device_attribute{job="proxmox-smartctl-exporter",attribute_id=~"197|198",attribute_value_type="raw"}) > 0 < 100) * on (instance, device) group_left (model_name, serial_number) smartctl_device{job="proxmox-smartctl-exporter"}
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unreadable sectors on {{ $labels.device }} on {{ $labels.instance }}"
+            description: >-
+              {{ $labels.model_name }} (serial {{ $labels.serial_number }})
+              has {{ $value }} sectors it cannot read.
+              Run a long SMART test and plan a replacement if the count grows.
+
+        - alert: DiskFailing
+          # yamllint disable-line rule:line-length
+          expr: (max by (instance, device) (smartctl_device_attribute{job="proxmox-smartctl-exporter",attribute_id=~"197|198",attribute_value_type="raw"}) >= 100) * on (instance, device) group_left (model_name, serial_number) smartctl_device{job="proxmox-smartctl-exporter"}
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Disk {{ $labels.device }} on {{ $labels.instance }} is failing"
+            description: >-
+              {{ $labels.model_name }} (serial {{ $labels.serial_number }})
+              has {{ $value }} sectors it cannot read. Replace it.
+              The overall SMART result can still say PASSED.
+
+        - alert: DiskReallocatedSectorsGrowing
+          # yamllint disable-line rule:line-length
+          expr: delta(max by (instance, model_name, serial_number) (smartctl_device_attribute{job="proxmox-smartctl-exporter",attribute_id="5",attribute_value_type="raw"} * on (instance, device) group_left (model_name, serial_number) smartctl_device{job="proxmox-smartctl-exporter"})[1d:5m]) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Reallocated sectors growing on a disk in {{ $labels.instance }}"
+            description: >-
+              {{ $labels.model_name }} (serial {{ $labels.serial_number }})
+              has replaced bad sectors with spares in the last day.
+
+        - alert: DiskHealthCheckFailed
+          # yamllint disable-line rule:line-length
+          expr: max by (instance, device) (smartctl_device_smart_status{job="proxmox-smartctl-exporter"} == 0 or smartctl_device_critical_warning{job="proxmox-smartctl-exporter"} > 0) * on (instance, device) group_left (model_name, serial_number) smartctl_device{job="proxmox-smartctl-exporter"}
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Disk {{ $labels.device }} on {{ $labels.instance }} reports a health failure"
+            description: >-
+              {{ $labels.model_name }} (serial {{ $labels.serial_number }})
+              fails its SMART health check or has raised an NVMe critical warning.
+              An NVMe warning can also mean overheating, so check smartctl -a before replacing it.
+
+        - alert: DiskMediaErrors
+          # yamllint disable-line rule:line-length
+          expr: delta(max by (instance, model_name, serial_number) (smartctl_device_media_errors{job="proxmox-smartctl-exporter"} * on (instance, device) group_left (model_name, serial_number) smartctl_device{job="proxmox-smartctl-exporter"})[1d:5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "New media errors on a disk in {{ $labels.instance }}"
+            description: >-
+              {{ $labels.model_name }} (serial {{ $labels.serial_number }})
+              has logged {{ $value | humanize }} media errors in the last day.
+
+        - alert: SsdWearHigh
+          # yamllint disable-line rule:line-length
+          expr: (max by (instance, device) (smartctl_device_percentage_used{job="proxmox-smartctl-exporter"} or 100 - smartctl_device_attribute{job="proxmox-smartctl-exporter",attribute_name="SSD_Life_Left",attribute_value_type="value"}) >= 80) * on (instance, device) group_left (model_name, serial_number) smartctl_device{job="proxmox-smartctl-exporter"}
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "SSD {{ $labels.device }} on {{ $labels.instance }} is near its rated endurance"
+            description: >-
+              {{ $labels.model_name }} (serial {{ $labels.serial_number }})
+              has used {{ $value }}% of its rated write endurance. Plan a replacement.
+
+        - alert: DiskMissing
+          # yamllint disable-line rule:line-length
+          expr: count by (instance, model_name, serial_number) (last_over_time(smartctl_device{job="proxmox-smartctl-exporter"}[14d])) unless on (instance, serial_number) smartctl_device{job="proxmox-smartctl-exporter"} and on (instance) (smartctl_devices{job="proxmox-smartctl-exporter"} <= on (instance) count by (instance) (smartctl_device{job="proxmox-smartctl-exporter"}))
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "A disk has disappeared from {{ $labels.instance }}"
+            description: >-
+              {{ $labels.model_name }} (serial {{ $labels.serial_number }})
+              was seen in the last 14 days and is no longer detected.
+              Silence this for 14 days if the disk was removed on purpose.
+
+        - alert: DiskCountDropped
+          # DiskMissing names the lost disk, but only when every remaining disk can be identified.
+          # yamllint disable-line rule:line-length
+          expr: smartctl_devices{job="proxmox-smartctl-exporter"} < on (instance) max by (instance) (max_over_time(smartctl_devices{job="proxmox-smartctl-exporter"}[14d])) unless on (instance) (smartctl_devices{job="proxmox-smartctl-exporter"} <= on (instance) count by (instance) (smartctl_device{job="proxmox-smartctl-exporter"}))
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.instance }} detects fewer disks than before"
+            description: >-
+              Only {{ $value }} disks are detected and not all of them can be identified.
+              Either a disk is lost or the smartctl scan is failing, so check smartctl --scan.
+
+        - alert: ZfsPoolUnhealthy
+          expr: node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",state!="online"} == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ZFS pool {{ $labels.zpool }} is {{ $labels.state }}"
+            description: >-
+              Pool {{ $labels.zpool }} on {{ $labels.instance }} is {{ $labels.state }}.
+              Run zpool status on TrueNAS to find the affected disk.
+
+        - alert: ZfsPoolMissing
+          # yamllint disable-line rule:line-length
+          expr: (absent(node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="tank"}) or absent(node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",zpool="fast"})) and on () node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"} == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ZFS pool {{ $labels.zpool }} is not imported"
+            description: >-
+              TrueNAS reports no state for pool {{ $labels.zpool }}.
+              Run zpool import on TrueNAS to see whether its disks are visible.
+
+        - alert: SmartMetricsMissing
+          # yamllint disable-line rule:line-length
+          expr: up{job="proxmox-smartctl-exporter"} unless on (instance) (count by (instance) (smartctl_device_smart_status{job="proxmox-smartctl-exporter"}) >= on (instance) smartctl_devices{job="proxmox-smartctl-exporter"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "SMART metrics are incomplete on {{ $labels.instance }}"
+            description: >-
+              smartctl_exporter is down, finds no disks or cannot read one of them,
+              so a disk failure on this host can go unnoticed.
+
+        - alert: DiskReadingsStale
+          # The exporter repeats its last good reading when a disk stops answering.
+          # yamllint disable-line rule:line-length
+          expr: (changes(smartctl_device_power_on_seconds{job="proxmox-smartctl-exporter"}[2d]) == 0 and smartctl_device_power_on_seconds{job="proxmox-smartctl-exporter"} offset 2d) + on (instance, device) group_left (model_name, serial_number) smartctl_device{job="proxmox-smartctl-exporter"}
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "No new SMART readings from {{ $labels.device }} on {{ $labels.instance }}"
+            description: >-
+              The power-on time of {{ $labels.model_name }} (serial {{ $labels.serial_number }})
+              has not moved for two days, so the disk may have stopped answering.
+
+        - alert: ZfsMetricsMissing
+          # yamllint disable-line rule:line-length
+          expr: absent(node_scrape_collector_success{job="truenas-node-exporter",instance="mole-truenas",collector="zfs"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No ZFS metrics from TrueNAS"
+            description: >-
+              The node-exporter app on TrueNAS is down or cannot read ZFS, so a degraded pool goes unnoticed.
+
     - name: offsite-backup-alerts
       rules:
         - alert: OffsiteBackupStale
