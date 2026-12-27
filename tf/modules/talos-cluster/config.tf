@@ -39,6 +39,11 @@ locals {
             }
           }
         }
+        # Stops huge page requests stalling when memory is fragmented.
+        # To roll back, set this to madvise, because Talos cannot restore the default if it is removed.
+        sysfs = {
+          "kernel.mm.transparent_hugepage.defrag" = "defer"
+        }
         # Spegel requires containerd to keep unpacked layer blobs so peers
         # can serve them.
         # Talos defaults discard_unpacked_layers = true.

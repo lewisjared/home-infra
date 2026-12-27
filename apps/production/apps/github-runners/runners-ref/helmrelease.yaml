@@ -200,9 +200,6 @@ spec:
                 value: "8"
               - name: VECLIB_MAXIMUM_THREADS
                 value: "8"
-              # Huge page requests stall for up to half the runtime on a node with fragmented memory.
-              - name: NUMPY_MADVISE_HUGEPAGE
-                value: "0"
               # Set a reasonable width for the rich tracebacks
               - name: "COLUMNS"
                 value: "200"
