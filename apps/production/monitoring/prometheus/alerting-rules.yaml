@@ -368,7 +368,7 @@ spec:
 
         - alert: DiskMissing
           # yamllint disable-line rule:line-length
-          expr: count by (instance, model_name, serial_number) (last_over_time(smartctl_device{job="proxmox-smartctl-exporter"}[14d])) unless on (instance, serial_number) smartctl_device{job="proxmox-smartctl-exporter"} and on (instance) (smartctl_devices{job="proxmox-smartctl-exporter"} == 0 or smartctl_devices{job="proxmox-smartctl-exporter"} <= on (instance) count by (instance) (smartctl_device_smart_status{job="proxmox-smartctl-exporter"}))
+          expr: count by (instance, model_name, serial_number) (last_over_time(smartctl_device{job="proxmox-smartctl-exporter"}[14d])) unless on (instance, serial_number) smartctl_device{job="proxmox-smartctl-exporter"} and on (instance) (smartctl_devices{job="proxmox-smartctl-exporter"} <= on (instance) count by (instance) (smartctl_device{job="proxmox-smartctl-exporter"}))
           for: 15m
           labels:
             severity: critical
@@ -378,6 +378,19 @@ spec:
               {{ $labels.model_name }} (serial {{ $labels.serial_number }})
               was seen in the last 14 days and is no longer detected.
               Silence this for 14 days if the disk was removed on purpose.
+
+        - alert: DiskCountDropped
+          # DiskMissing names the lost disk, but only when every remaining disk can be identified.
+          # yamllint disable-line rule:line-length
+          expr: smartctl_devices{job="proxmox-smartctl-exporter"} < on (instance) max by (instance) (max_over_time(smartctl_devices{job="proxmox-smartctl-exporter"}[14d])) unless on (instance) (smartctl_devices{job="proxmox-smartctl-exporter"} <= on (instance) count by (instance) (smartctl_device{job="proxmox-smartctl-exporter"}))
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.instance }} detects fewer disks than before"
+            description: >-
+              Only {{ $value }} disks are detected and not all of them can be identified.
+              Either a disk is lost or the smartctl scan is failing, so check smartctl --scan.
 
         - alert: ZfsPoolUnhealthy
           expr: node_zfs_zpool_state{job="truenas-node-exporter",instance="mole-truenas",state!="online"} == 1
