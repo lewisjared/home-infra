@@ -21,25 +21,28 @@ spec:
         - protocol: TCP
           port: 9090 # Prometheus
 ---
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
+# Grafana proxies any request a Viewer sends, including Loki's unauthenticated delete API.
+# A plain NetworkPolicy for the same port would override the GET restriction.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
 metadata:
   name: allow-grafana-to-loki
   namespace: monitoring
 spec:
-  podSelector:
+  endpointSelector:
     matchLabels:
       app.kubernetes.io/name: loki
-  policyTypes:
-    - Ingress
   ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app: grafana
-      ports:
-        - protocol: TCP
-          port: 3100 # Loki HTTP API
+    - fromEndpoints:
+        - matchLabels:
+            app: grafana
+      toPorts:
+        - ports:
+            - port: "3100"
+              protocol: TCP
+          rules:
+            http:
+              - method: GET
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
