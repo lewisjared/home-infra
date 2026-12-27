@@ -1,0 +1,173 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inventree
+spec:
+  storageClassName: rook-ceph-block
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventree
+spec:
+  selector:
+    app: inventree
+  ports:
+    - port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-only
+spec:
+  podSelector:
+    matchLabels:
+      app: inventree
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventree
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: inventree
+  template:
+    metadata:
+      labels:
+        app: inventree
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: inventree
+        - name: proxy
+          configMap:
+            name: inventree-proxy
+      initContainers:
+        # CNPG backs up PostgreSQL 18 with Barman. Avoid the image's older pg_dump.
+        - name: migrate
+          # InvenTree installs its dependencies under /root/.local.
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          image: &image inventree/inventree:1.7.8@sha256:01d8279b07bf3aa61c9f56f54fbd43f7ea73814ab14185e7ae86c61fcdb0d3f7
+          args: [invoke, update, --skip-backup]
+          envFrom:
+            - &db
+              secretRef:
+                name: inventree-db
+            - &admin
+              secretRef:
+                name: inventree-admin
+          env: &settings
+            - name: INVENTREE_SITE_URL
+              value: https://inventree.home.lewelly.com
+            - name: INVENTREE_USE_X_FORWARDED_PROTO
+              value: "true"
+            - name: INVENTREE_SESSION_COOKIE_SECURE
+              value: "true"
+            - name: INVENTREE_DB_ENGINE
+              value: postgresql
+            - name: INVENTREE_DB_HOST
+              value: postgres-rw.database.svc.cluster.local
+            - name: INVENTREE_DB_PORT
+              value: "5432"
+            - name: INVENTREE_DB_NAME
+              value: inventree
+            - name: INVENTREE_DB_USER
+              value: inventree
+            - name: PGSSLMODE
+              value: require
+            - name: INVENTREE_ADMIN_USER
+              value: admin
+            - name: INVENTREE_ADMIN_EMAIL
+              value: admin@home.lewelly.com
+            - name: INVENTREE_GUNICORN_WORKERS
+              value: "2"
+            - name: INVENTREE_BACKGROUND_WORKERS
+              value: "1"
+            - name: INVENTREE_TIMEZONE
+              value: Australia/Melbourne
+          volumeMounts: &data
+            - name: data
+              mountPath: /home/inventree/data
+          resources: &resources
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+      containers:
+        - name: server
+          securityContext: *restricted
+          image: *image
+          envFrom: [*db, *admin]
+          env: *settings
+          volumeMounts: *data
+          resources: *resources
+          readinessProbe:
+            httpGet:
+              port: 8000
+              path: /api/
+              httpHeaders:
+                - name: Host
+                  value: inventree.home.lewelly.com
+            periodSeconds: 10
+            timeoutSeconds: 5
+        - name: worker
+          securityContext: *restricted
+          image: *image
+          args: [invoke, worker]
+          envFrom: [*db]
+          env: *settings
+          volumeMounts: *data
+          resources: *resources
+        - name: proxy
+          securityContext: *restricted
+          image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: proxy
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: data
+              mountPath: /files/static
+              subPath: static
+              readOnly: true
+            - name: data
+              mountPath: /files/media
+              subPath: media
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi

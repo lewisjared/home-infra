@@ -1,0 +1,22 @@
+:8080 {
+    encode gzip
+    request_body {
+        max_size 100MB
+    }
+    handle_path /static/* {
+        root * /files/static
+        file_server
+    }
+    handle_path /media/* {
+        forward_auth 127.0.0.1:8000 {
+            uri /auth/
+            header_up X-Forwarded-Proto https
+        }
+        root * /files/media
+        header Content-Disposition attachment
+        file_server
+    }
+    reverse_proxy 127.0.0.1:8000 {
+        header_up X-Forwarded-Proto https
+    }
+}

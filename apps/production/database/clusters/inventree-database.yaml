@@ -1,0 +1,11 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: inventree
+  namespace: database
+spec:
+  cluster:
+    name: postgres
+  name: inventree
+  owner: inventree
+  databaseReclaimPolicy: retain

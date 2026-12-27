@@ -45,6 +45,10 @@ spec:
         login: true
         passwordSecret:
           name: hindsight-postgres-password
+      - name: inventree
+        login: true
+        passwordSecret:
+          name: inventree-postgres-password
 
   backup:
     retentionPolicy: 30d

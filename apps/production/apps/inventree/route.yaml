@@ -1,0 +1,39 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authelia-forwardauth
+  namespace: inventree
+spec:
+  forwardAuth:
+    address: http://authelia.authelia.svc.cluster.local:80/api/authz/forward-auth
+    # Build forwarded request metadata from Traefik's request, not client headers.
+    trustForwardHeader: false
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: inventree
+  namespace: inventree
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: inventree.home.lewelly.com
+spec:
+  parentRefs:
+    - name: home-gateway
+      namespace: traefik
+      sectionName: websecure
+  hostnames:
+    - inventree.home.lewelly.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: authelia-forwardauth
+      backendRefs:
+        - name: inventree
+          port: 8080
