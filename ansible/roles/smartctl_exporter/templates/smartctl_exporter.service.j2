@@ -1,0 +1,26 @@
+[Unit]
+Description=Prometheus smartctl exporter
+Documentation=https://github.com/prometheus-community/smartctl_exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The kernel only allows ATA passthrough commands from root.
+User=root
+ExecStart=/opt/smartctl_exporter/smartctl_exporter-{{ smartctl_exporter_version }}.linux-{{ smartctl_exporter_arch }}/smartctl_exporter \
+    --smartctl.path=/usr/sbin/smartctl \
+    --smartctl.interval={{ smartctl_exporter_interval }} \
+    --web.listen-address={{ smartctl_exporter_listen_address }}
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

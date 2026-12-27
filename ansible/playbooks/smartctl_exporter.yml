@@ -1,0 +1,6 @@
+---
+- name: Deploy smartctl_exporter to Proxmox hosts
+  hosts: proxmox
+  become: true
+  roles:
+    - smartctl_exporter

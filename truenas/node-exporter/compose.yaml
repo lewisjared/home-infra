@@ -1,0 +1,19 @@
+# TrueNAS custom app, installed and updated by setup.sh.
+services:
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
+    container_name: node-exporter
+    restart: unless-stopped
+    user: "65534:65534"
+    # ZFS only: the Proxmox hosts already report hardware metrics.
+    command:
+      - --path.procfs=/host/proc
+      - --collector.disable-defaults
+      - --collector.zfs
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
