@@ -73,6 +73,8 @@ spec:
       limits_config:
         retention_period: 30d
         max_query_length: 721h # 30 days
+        # Loki has no auth, so any client could delete logs through the API.
+        deletion_mode: disabled
 
       # retention_period is ignored unless the compactor enforces it.
       compactor:
