@@ -232,3 +232,126 @@ spec:
           - alloy-singleton
   podMetricsEndpoints:
     - port: http-metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: alloy-operator
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - monitoring
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alloy-operator
+  podMetricsEndpoints:
+    - port: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: blackbox-exporter
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - monitoring
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus-blackbox-exporter
+  podMetricsEndpoints:
+    - port: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: reloader
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - reloader
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: reloader
+  podMetricsEndpoints:
+    - port: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: authelia-redis
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - authelia
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: authelia-redis
+  podMetricsEndpoints:
+    - port: redis
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: actions-cache-server
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - github-runners
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: actions-cache-server
+  podMetricsEndpoints:
+    - port: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: climate-ref-api
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - climate-ref
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: climate-ref
+      app.kubernetes.io/component: api
+  podMetricsEndpoints:
+    - port: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: podinfo
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - podinfo
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: podinfo
+  podMetricsEndpoints:
+    - port: http-metrics
+---
+# The master pod does not declare its metrics port, so the seaweedfs PodMonitor cannot find it.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: seaweedfs-master
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - seaweedfs
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs
+      app.kubernetes.io/component: master
+  endpoints:
+    - port: metrics

@@ -50,6 +50,8 @@ spec:
         - protocol: TCP
           port: 8081 # Config reloader
         - protocol: TCP
+          port: 8082 # Alloy operator
+        - protocol: TCP
           port: 9090 # Grafana operator metrics
         - protocol: TCP
           port: 9093 # AlertManager

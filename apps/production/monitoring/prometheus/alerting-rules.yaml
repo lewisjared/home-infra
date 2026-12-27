@@ -172,7 +172,7 @@ spec:
               The blackbox probe of {{ $labels.instance }} has failed for 5 minutes.
 
         - alert: CloudflareTunnelDown
-          expr: sum(cloudflared_tunnel_ha_connections) == 0
+          expr: (sum(cloudflared_tunnel_ha_connections) or vector(0)) == 0
           for: 5m
           labels:
             severity: critical
