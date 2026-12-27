@@ -88,6 +88,12 @@ spec:
         size: 1Gi
         globalMounts:
           - path: /app/config
+      # Cached posters have no size cap and would fill the config volume.
+      cache:
+        type: emptyDir
+        sizeLimit: 5Gi
+        globalMounts:
+          - path: /app/config/cache
       tmp:
         type: emptyDir
         globalMounts:
