@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
   # Per-app Flux Kustomizations
   - traefik-routes/ks.yaml
-  - homepage/ks.yaml
   - podinfo/ks.yaml
   - climate-ref/ks.yaml
   # - binderhub/ks.yaml  # disabled 2026-06-14
