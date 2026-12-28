@@ -328,6 +328,45 @@ rest:
         json_attributes_path: "$.data"
         json_attributes:
           - result
+  # hass-opnsense needs the Firmware privilege, which can also reboot the firewall, so the API is read directly.
+  - &opnsense
+    resource: https://opnsense.home.lewelly.com/api/diagnostics/system/system_resources
+    authentication: basic
+    username: !env_var OPNSENSE_API_KEY unset
+    password: !env_var OPNSENSE_API_SECRET unset
+    scan_interval: 60
+    sensor:
+      - name: Firewall memory
+        unique_id: infra_firewall_memory
+        unit_of_measurement: "%"
+        state_class: measurement
+        value_template: "{{ (100 * value_json.memory.used / value_json.memory.total | float) | round(1) }}"
+  - <<: *opnsense
+    resource: https://opnsense.home.lewelly.com/api/diagnostics/system/system_time
+    sensor:
+      - name: Firewall load
+        unique_id: infra_firewall_load
+        state_class: measurement
+        value_template: "{{ value_json.loadavg.split(',')[0] | float }}"
+      - name: Firewall uptime
+        unique_id: infra_firewall_uptime
+        value_template: "{{ value_json.uptime.split(',')[0] }}"
+  - <<: *opnsense
+    resource: https://opnsense.home.lewelly.com/api/diagnostics/system/system_disk
+    scan_interval: 600
+    sensor:
+      - name: Firewall disk
+        unique_id: infra_firewall_disk
+        unit_of_measurement: "%"
+        state_class: measurement
+        value_template: "{{ value_json.devices | selectattr('mountpoint', 'eq', '/') | map(attribute='used_pct') | first }}"
+  - <<: *opnsense
+    resource: https://opnsense.home.lewelly.com/api/diagnostics/system/system_information
+    scan_interval: 3600
+    sensor:
+      - name: Firewall version
+        unique_id: infra_firewall_version
+        value_template: "{{ value_json.versions[0] }}"
 
 template:
   - sensor:

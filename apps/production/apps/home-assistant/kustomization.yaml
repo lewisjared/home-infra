@@ -9,6 +9,7 @@ resources:
   - httproute-ha.yaml
   - httproute-ha-public.yaml
   - volsync-secret.yaml
+  - externalsecret.yaml
 configMapGenerator:
   - name: home-assistant-packages
     files:
