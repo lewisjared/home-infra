@@ -142,7 +142,7 @@ graph TD
     monitoring["monitoring<br/>(prometheus, grafana, loki, tempo, alloy)"]
     grafana-operator["grafana-operator"]
     grafana-instance["grafana-instance"]
-    apps["apps<br/>(media, homepage, climate-ref, github-runners)"]
+    apps["apps<br/>(media, climate-ref, github-runners)"]
 
     bootstrap --> core
     bootstrap --> external-secrets
@@ -230,7 +230,6 @@ See [docs/OIDC_QUICK_REFERENCE.md](docs/OIDC_QUICK_REFERENCE.md) for integrating
 
 | Application    | Purpose                        | Namespace        |
 | -------------- | ------------------------------ | ---------------- |
-| Homepage       | Dashboard                      | homepage         |
 | Podinfo        | Test/demo app                  | podinfo          |
 | Radarr         | Movie management               | media            |
 | Sonarr         | TV show management             | media            |
@@ -271,7 +270,7 @@ ansible-playbook playbooks/smartctl_exporter.yml   # disk health and SSD wear
 │   ├── database/               #   cloudnative-pg, database clusters
 │   ├── security/               #   authelia
 │   ├── monitoring/             #   prometheus, grafana, loki, tempo, alloy
-│   └── apps/                   #   homepage, media stack, climate-ref, runners
+│   └── apps/                   #   media stack, climate-ref, runners
 ├── bootstrap/                  # Helmfile for initial chart repos
 ├── clusters/production/        # Flux Kustomization definitions (deploy order)
 ├── docs/                       # Extended documentation
