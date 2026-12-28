@@ -81,9 +81,8 @@ Low-risk apps go first and the platform goes last, so a mistake in the process c
 
 ### Wave 2: Low-risk apps
 
-The media apps and homepage move first, as wave 2a.
-Their Bitwarden items are `<APP>_API_KEY`, `SABNZBD_NZB_KEY` and `PROXMOX_HOMEPAGE_TOKEN_{ID,SECRET}`,
-shared between each app and homepage.
+The media apps move first, as wave 2a.
+Their Bitwarden items are `<APP>_API_KEY` and `SABNZBD_NZB_KEY`.
 After the merge, Prowlarr's app links, the SABnzbd download clients, Bazarr and Jellyseerr get the new keys through their APIs.
 UniFi reads its Mongo password from `/config/data/system.properties`, written on first start,
 so a rotation changes the Mongo user and that file, then restarts the pod. `MONGO_PASS` only matters on an empty volume.
@@ -92,7 +91,6 @@ so a rotation changes the Mongo user and that file, then restarts the pod. `MONG
 | ------------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `apps/careers-vic/careers-vic-secret.sops.yaml`  | `careers-vic/careers-vic-secret` | `CLAUDE_CODE_OAUTH_TOKEN`                                                                                              | careers-vic HelmRelease               | Issue a new token with `claude setup-token`, revoke the old one                                                                      | cluster |
 | `apps/voice/voice-secret.yaml`                   | `voice/voice-secret`             | `HASS_TOKEN`                                                                                                           | speech-to-phrase                      | New long-lived token in the Home Assistant profile, delete the old one                                                               | cluster |
-| `apps/homepage/homepage-secret.yaml`             | `homepage/homepage-media-keys`   | HOMEPAGE_VAR_{JELLYFIN,JELLYSEERR,RADARR,SONARR,PROWLARR,BAZARR,SABNZBD}_KEY, HOMEPAGE_VAR_PROXMOX_{USERNAME,PASSWORD} | homepage Deployment                   | New Jellyfin, Jellyseerr and Bazarr keys, new Proxmox PVEAuditor token. Arr and SABnzbd keys share items with the media secrets      | cluster |
 | `apps/media/prowlarr/prowlarr-secret.yaml`       | `media/prowlarr-secret`          | `PROWLARR__AUTH__APIKEY`                                                                                               | prowlarr HelmRelease (env)            | None. Update the same item used by Radarr and Sonarr indexer links                                                                   | cluster |
 | `apps/media/radarr/radarr-secret.yaml`           | `media/radarr-secret`            | `RADARR__AUTH__APIKEY`                                                                                                 | radarr HelmRelease (env)              | None. Update the Prowlarr consumer of the key                                                                                        | cluster |
 | `apps/media/sonarr/sonarr-secret.yaml`           | `media/sonarr-secret`            | `SONARR__AUTH__APIKEY`                                                                                                 | sonarr HelmRelease (env)              | None. Update the Prowlarr consumer of the key                                                                                        | cluster |
@@ -203,7 +201,6 @@ This couples wave 3 and 4 apps to the Authelia config, which is not a secret fil
 
 One Bitwarden item can feed several `ExternalSecret`s, which keeps these in step:
 
-- Arr and SABnzbd API keys feed several media apps.
 - The Postgres role passwords feed `database` and the consuming app (template the `DATABASE_URL` from the password).
 - The Barman and s3proxy credential pairs must be identical.
 
