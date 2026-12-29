@@ -1,0 +1,18 @@
+[Unit]
+Description=Send kernel messages to another host
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Proxmox only prints errors to the console, and NVMe dropouts are logged as warnings.
+ExecStart=/usr/bin/dmesg -n 5
+# With no MAC address it broadcasts, so it keeps working if the receiver's network card changes.
+ExecStart=/sbin/modprobe netconsole netconsole=@{{ ansible_host }}/{{ netconsole_interface }},{{ netconsole_port }}@{{ hostvars[netconsole_receiver].ansible_host }}/
+ExecStop=/sbin/modprobe -r netconsole
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

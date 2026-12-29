@@ -1,0 +1,35 @@
+---
+# Separate from storage-health_test.yaml because the two minute delay needs a shorter evaluation interval.
+rule_files: [rules.yaml]
+evaluation_interval: 30s
+tests:
+  - name: drive that briefly resets, then dies, then recovers after a power cycle
+    interval: 30s
+    input_series:
+      # Resets for one minute from 10m. Resets at 20m, is dead from 21m, and is back at 30m.
+      - series: 'node_nvme_info{job="proxmox-node-exporter",device="nvme0",model="M",serial="N",instance="mole",state="live"}'
+        values: 1x19 stale _ 1x17 stale _x19 1x20
+      - series: 'node_nvme_info{job="proxmox-node-exporter",device="nvme0",model="M",serial="N",instance="mole",state="resetting"}'
+        values: _x20 1x1 stale _x17 1x1 stale
+      - series: 'node_nvme_info{job="proxmox-node-exporter",device="nvme0",model="M",serial="N",instance="mole",state="dead"}'
+        values: _x42 1x17 stale
+    promql_expr_test:
+      - expr: count by (device, instance, severity) (ALERTS{alertname="DiskNotResponding",alertstate="firing"})
+        eval_time: 12m
+        exp_samples: []
+      - expr: count by (device, instance, severity) (ALERTS{alertname="DiskNotResponding",alertstate="firing"})
+        eval_time: 21m30s
+        exp_samples: []
+      - expr: count by (device, instance, severity) (ALERTS{alertname="DiskNotResponding",alertstate="firing"})
+        eval_time: 22m
+        exp_samples:
+          - labels: '{device="nvme0",instance="mole",severity="critical"}'
+            value: 1
+      - expr: count by (device, instance, severity) (ALERTS{alertname="DiskNotResponding",alertstate="firing"})
+        eval_time: 29m30s
+        exp_samples:
+          - labels: '{device="nvme0",instance="mole",severity="critical"}'
+            value: 1
+      - expr: count by (device, instance, severity) (ALERTS{alertname="DiskNotResponding",alertstate="firing"})
+        eval_time: 30m
+        exp_samples: []

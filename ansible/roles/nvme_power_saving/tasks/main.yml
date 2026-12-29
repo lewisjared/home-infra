@@ -8,7 +8,19 @@
     group: root
     mode: "0644"
   when: nvme_power_saving_disabled
-  notify: Update GRUB
+
+- name: Check the generated boot menu
+  ansible.builtin.command: grep -q nvme_core.default_ps_max_latency_us=0 /boot/grub/grub.cfg
+  register: nvme_power_saving_boot
+  changed_when: false
+  failed_when: nvme_power_saving_boot.rc > 1
+  check_mode: false
+  when: nvme_power_saving_disabled
+
+- name: Update GRUB
+  ansible.builtin.command: update-grub
+  changed_when: true
+  when: nvme_power_saving_disabled and nvme_power_saving_boot.rc != 0
 
 - name: Find NVMe controllers
   ansible.builtin.find:
@@ -21,9 +33,12 @@
 - name: Disable NVMe power saving on the running system
   ansible.builtin.shell:
     cmd: |
+      set -e
       f={{ item.path }}/power/pm_qos_latency_tolerance_us
-      [ "$(cat "$f")" = 0 ] && exit 0
+      current=$(cat "$f")
+      [ "$current" != 0 ] || exit 0
       echo 0 > "$f"
+      [ "$(cat "$f")" = 0 ]
       echo changed
   loop: "{{ nvme_power_saving_controllers.files | default([]) }}"
   loop_control:

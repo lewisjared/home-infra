@@ -344,15 +344,16 @@ spec:
 
         - alert: DiskNotResponding
           # smartctl_exporter repeats its last good reading for a dead drive, so ask the kernel.
-          expr: node_nvme_info{job="proxmox-node-exporter",state!="live"} == 1
+          expr: max without (state) (node_nvme_info{job="proxmox-node-exporter",state!~"|live"}) == 1
           for: 2m
           labels:
             severity: critical
           annotations:
-            summary: "NVMe drive {{ $labels.device }} on {{ $labels.instance }} is {{ $labels.state }}"
+            summary: "NVMe drive {{ $labels.device }} on {{ $labels.instance }} is not responding"
             description: >-
               The kernel can no longer talk to {{ $labels.model }} (serial {{ $labels.serial }}).
-              VMs on this drive get I/O errors. Power the host off and on, because a reboot can hang.
+              VMs on this drive get I/O errors. Check /sys/class/nvme/{{ $labels.device }}/state.
+              If it says dead, power the host off and on, because a reboot can hang.
 
         - alert: DiskMediaErrors
           # yamllint disable-line rule:line-length
