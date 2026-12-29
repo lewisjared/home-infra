@@ -1,6 +1,8 @@
 [Unit]
 Description=Send kernel messages to another host
-After=network-online.target
+# Stops and starts again when the interface is recreated, because that disables netconsole.
+BindsTo=sys-subsystem-net-devices-{{ netconsole_interface }}.device
+After=network-online.target sys-subsystem-net-devices-{{ netconsole_interface }}.device
 Wants=network-online.target
 
 [Service]
@@ -15,4 +17,4 @@ Restart=on-failure
 RestartSec=30
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=multi-user.target sys-subsystem-net-devices-{{ netconsole_interface }}.device

@@ -352,7 +352,7 @@ spec:
             summary: "NVMe drive {{ $labels.device }} on {{ $labels.instance }} is not responding"
             description: >-
               The kernel can no longer talk to {{ $labels.model }} (serial {{ $labels.serial }}).
-              VMs on this drive get I/O errors. Check /sys/class/nvme/{{ $labels.device }}/state.
+              I/O from VMs on this drive may stall or fail. Check /sys/class/nvme/{{ $labels.device }}/state.
               If it says dead, power the host off and on, because a reboot can hang.
 
         - alert: DiskMediaErrors

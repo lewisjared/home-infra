@@ -9,18 +9,19 @@
     mode: "0644"
   when: nvme_power_saving_disabled
 
-- name: Check the generated boot menu
-  ansible.builtin.command: grep -q nvme_core.default_ps_max_latency_us=0 /boot/grub/grub.cfg
+- name: Update GRUB unless every normal boot entry has the setting
+  ansible.builtin.shell:
+    cmd: |
+      check() {
+        awk '/^[ \t]*linux[ \t].*vmlinuz/ && !/ single( |$)/ {
+               n++; if (!/ nvme_core\.default_ps_max_latency_us=0( |$)/) bad = 1
+             } END { exit bad || !n }' /boot/grub/grub.cfg
+      }
+      check && exit 0
+      update-grub && check && echo changed
   register: nvme_power_saving_boot
-  changed_when: false
-  failed_when: nvme_power_saving_boot.rc > 1
-  check_mode: false
+  changed_when: "'changed' in nvme_power_saving_boot.stdout_lines"
   when: nvme_power_saving_disabled
-
-- name: Update GRUB
-  ansible.builtin.command: update-grub
-  changed_when: true
-  when: nvme_power_saving_disabled and nvme_power_saving_boot.rc != 0
 
 - name: Find NVMe controllers
   ansible.builtin.find:
@@ -28,6 +29,7 @@
     file_type: any
     patterns: "nvme*"
   register: nvme_power_saving_controllers
+  failed_when: nvme_power_saving_controllers.matched == 0
   when: nvme_power_saving_disabled
 
 - name: Disable NVMe power saving on the running system
@@ -35,11 +37,12 @@
     cmd: |
       set -e
       f={{ item.path }}/power/pm_qos_latency_tolerance_us
-      current=$(cat "$f")
-      [ "$current" != 0 ] || exit 0
-      echo 0 > "$f"
-      [ "$(cat "$f")" = 0 ]
-      echo changed
+      if [ "$(cat "$f")" != 0 ]; then
+        echo 0 > "$f"
+        echo changed
+      fi
+      # The kernel ignores a drive that refuses the change, so ask the drive.
+      nvme get-feature /dev/{{ item.path | basename }} -f 0x0c | grep -qE 'value:0+$'
   loop: "{{ nvme_power_saving_controllers.files | default([]) }}"
   loop_control:
     label: "{{ item.path }}"
