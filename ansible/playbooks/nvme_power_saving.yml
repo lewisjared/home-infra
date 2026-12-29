@@ -1,0 +1,6 @@
+---
+- name: Disable NVMe power saving on hosts with drives that lock up
+  hosts: proxmox
+  become: true
+  roles:
+    - nvme_power_saving

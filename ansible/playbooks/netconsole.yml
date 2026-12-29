@@ -1,0 +1,6 @@
+---
+- name: Keep a copy of a host's kernel messages on another host
+  hosts: proxmox
+  become: true
+  roles:
+    - netconsole

@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+target={{ hostvars[netconsole_receiver].ansible_host }}
+ping -c 1 -W 5 "$target" >/dev/null
+mac=$(ip neigh show "$target" dev {{ netconsole_interface }} | awk '{for (i = 1; i < NF; i++) if ($i == "lladdr") print $(i + 1)}')
+[ -n "$mac" ]
+# Proxmox only prints errors to the console, and NVMe dropouts are logged as warnings.
+dmesg -n 5
+modprobe netconsole "netconsole=@{{ ansible_host }}/{{ netconsole_interface }},{{ netconsole_port }}@$target/$mac"

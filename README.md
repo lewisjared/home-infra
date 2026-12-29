@@ -253,6 +253,8 @@ cd ansible
 ansible-playbook playbooks/technitium.yml
 ansible-playbook playbooks/node_exporter.yml
 ansible-playbook playbooks/smartctl_exporter.yml   # disk health and SSD wear
+ansible-playbook playbooks/nvme_power_saving.yml   # for drives that lock up when idle
+ansible-playbook playbooks/netconsole.yml          # copy kernel messages to another host
 ```
 
 ## Repository Structure

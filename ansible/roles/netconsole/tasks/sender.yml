@@ -1,0 +1,25 @@
+---
+- name: Deploy netconsole start script
+  ansible.builtin.template:
+    src: netconsole-start.sh.j2
+    dest: /usr/local/sbin/netconsole-start
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart netconsole
+
+- name: Deploy netconsole systemd unit
+  ansible.builtin.copy:
+    src: netconsole.service
+    dest: /etc/systemd/system/netconsole.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart netconsole
+
+- name: Enable and start netconsole
+  ansible.builtin.systemd:
+    name: netconsole
+    state: started
+    enabled: true
+    daemon_reload: true

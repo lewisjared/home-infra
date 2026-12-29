@@ -1,0 +1,14 @@
+[Unit]
+Description=Store kernel messages from other hosts in the journal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/socat -u UDP-RECV:{{ netconsole_port }},bind={{ ansible_host }},range={{ ansible_host }}/24 STDOUT
+SyslogIdentifier=netconsole
+DynamicUser=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

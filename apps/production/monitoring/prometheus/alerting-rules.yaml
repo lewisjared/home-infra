@@ -342,6 +342,18 @@ spec:
               fails its SMART health check or has raised an NVMe critical warning.
               An NVMe warning can also mean overheating, so check smartctl -a before replacing it.
 
+        - alert: DiskNotResponding
+          # smartctl_exporter repeats its last good reading for a dead drive, so ask the kernel.
+          expr: node_nvme_info{job="proxmox-node-exporter",state!="live"} == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "NVMe drive {{ $labels.device }} on {{ $labels.instance }} is {{ $labels.state }}"
+            description: >-
+              The kernel can no longer talk to {{ $labels.model }} (serial {{ $labels.serial }}).
+              VMs on this drive get I/O errors. Power the host off and on, because a reboot can hang.
+
         - alert: DiskMediaErrors
           # yamllint disable-line rule:line-length
           expr: delta(max by (instance, model_name, serial_number) (smartctl_device_media_errors{job="proxmox-smartctl-exporter"} * on (instance, device) group_left (model_name, serial_number) smartctl_device{job="proxmox-smartctl-exporter"})[1d:5m]) > 0

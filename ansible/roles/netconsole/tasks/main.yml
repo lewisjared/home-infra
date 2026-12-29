@@ -1,0 +1,8 @@
+---
+- name: Set up the sender
+  ansible.builtin.include_tasks: sender.yml
+  when: netconsole_receiver | length > 0
+
+- name: Set up the receiver
+  ansible.builtin.include_tasks: receiver.yml
+  when: inventory_hostname in (groups['proxmox'] | map('extract', hostvars, 'netconsole_receiver') | select('defined') | list)
