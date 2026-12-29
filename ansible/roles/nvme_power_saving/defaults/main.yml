@@ -1,0 +1,3 @@
+---
+# Set per host in the inventory for drives that lock up in a low-power state.
+nvme_power_saving_disabled: false

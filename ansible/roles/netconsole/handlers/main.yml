@@ -1,0 +1,12 @@
+---
+- name: Restart netconsole
+  ansible.builtin.systemd:
+    name: netconsole
+    state: restarted
+    daemon_reload: true
+
+- name: Restart netconsole-receiver
+  ansible.builtin.systemd:
+    name: netconsole-receiver
+    state: restarted
+    daemon_reload: true

@@ -1,0 +1,18 @@
+[Unit]
+Description=Store kernel messages from other hosts in the journal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/socat -u UDP-RECV:{{ netconsole_port }},bind={{ ansible_host }} STDOUT
+SyslogIdentifier=netconsole
+DynamicUser=yes
+IPAddressDeny=any
+{% for host in groups['proxmox'] if hostvars[host].netconsole_receiver | default('') == inventory_hostname %}
+IPAddressAllow={{ hostvars[host].ansible_host }}
+{% endfor %}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

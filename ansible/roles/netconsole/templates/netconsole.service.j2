@@ -1,0 +1,20 @@
+[Unit]
+Description=Send kernel messages to another host
+# Stops and starts again when the interface is recreated, because that disables netconsole.
+BindsTo=sys-subsystem-net-devices-{{ netconsole_interface }}.device
+After=network-online.target sys-subsystem-net-devices-{{ netconsole_interface }}.device
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Proxmox only prints errors to the console, and NVMe dropouts are logged as warnings.
+ExecStart=/usr/bin/dmesg -n 5
+# With no MAC address it broadcasts, so it keeps working if the receiver's network card changes.
+ExecStart=/sbin/modprobe netconsole netconsole=@{{ ansible_host }}/{{ netconsole_interface }},{{ netconsole_port }}@{{ hostvars[netconsole_receiver].ansible_host }}/
+ExecStop=/sbin/modprobe -r netconsole
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target sys-subsystem-net-devices-{{ netconsole_interface }}.device

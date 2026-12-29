@@ -1,0 +1,5 @@
+---
+# Inventory name of the host that stores this host's kernel log. Must share the management VLAN.
+netconsole_receiver: ""
+netconsole_interface: vlan10
+netconsole_port: 6666
