@@ -257,9 +257,11 @@ ansible-playbook playbooks/nvme_power_saving.yml   # for drives that lock up whe
 ansible-playbook playbooks/netconsole.yml          # copy kernel messages to another host
 ```
 
-Taking a host out of `nvme_power_saving_disabled` or `netconsole_receiver` does not undo what is already on it.
-Delete `/etc/default/grub.d/nvme-power-saving.cfg`, run `update-grub` and reboot,
-or disable the `netconsole` and `netconsole-receiver` services.
+Taking a host out of `nvme_power_saving_disabled` or `netconsole_receiver` does not undo what is already on it:
+
+- For power saving, delete `/etc/default/grub.d/nvme-power-saving.cfg`, run `update-grub` and reboot.
+- For a sender, run `systemctl disable --now netconsole` and reboot, which also resets the console log level.
+- For a receiver, run `systemctl disable --now netconsole-receiver` once no other host sends to it.
 
 ## Repository Structure
 
