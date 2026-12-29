@@ -56,12 +56,18 @@ spec:
     services:
       - name: proxmox-node1
         port: 8006
+        scheme: https
+        serversTransport: proxmox-transport
         weight: 1
       - name: proxmox-node2
         port: 8006
+        scheme: https
+        serversTransport: proxmox-transport
         weight: 1
       - name: proxmox-node3
         port: 8006
+        scheme: https
+        serversTransport: proxmox-transport
         weight: 1
     sticky:
       cookie:
@@ -88,6 +94,5 @@ spec:
       services:
         - name: proxmox-lb
           kind: TraefikService
-          serversTransport: proxmox-transport
   tls:
     secretName: home-gateway-tls
