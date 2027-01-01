@@ -47,7 +47,7 @@ spec:
             image:
               repository: docker.io/nousresearch/hermes-agent
               # The -desktop variant carries the Bot Screen packages (TigerVNC, XFCE, Chromium).
-              tag: v1.0.8-desktop@sha256:5b209dabce016bec5c3d251b758121cea6e7f91bad7cd6c69b725b51e614a784
+              tag: v1.1.3-desktop@sha256:a4359fc2718762f268b501e51805f7920fc6851a3ec7f80464c82bf2a0fd7ba6
             args:
               - gateway
               - run
